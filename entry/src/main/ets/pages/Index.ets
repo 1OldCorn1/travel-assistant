@@ -1,23 +1,58 @@
+import { PlanPage } from './components/PlanPage';
+import { RoutePage } from './components/RoutePage';
+import { BudgetPage } from './components/BudgetPage';
+import { PackingPage } from './components/PackingPage';
+
 @Entry
 @Component
 struct Index {
-  @State message: string = 'Hello World';
+  @State currentTabIndex: number = 0;
 
   build() {
-    RelativeContainer() {
-      Text(this.message)
-        .id('HelloWorld')
-        .fontSize($r('app.float.page_text_font_size'))
-        .fontWeight(FontWeight.Bold)
-        .alignRules({
-          center: { anchor: '__container__', align: VerticalAlign.Center },
-          middle: { anchor: '__container__', align: HorizontalAlign.Center }
-        })
-        .onClick(() => {
-          this.message = 'Welcome';
-        })
+    Tabs({ index: this.currentTabIndex }) {
+      TabContent() {
+        PlanPage();
+      }
+      .tabBar(this.TabItemBuilder('计划', 0, '🗓️', this.currentTabIndex));
+
+      TabContent() {
+        RoutePage();
+      }
+      .tabBar(this.TabItemBuilder('路线', 1, '🗺️', this.currentTabIndex));
+
+      TabContent() {
+        BudgetPage();
+      }
+      .tabBar(this.TabItemBuilder('预算', 2, '💰', this.currentTabIndex));
+
+      TabContent() {
+        PackingPage();
+      }
+      .tabBar(this.TabItemBuilder('行李', 3, '🧳', this.currentTabIndex));
     }
-    .height('100%')
+    .barPosition(BarPosition.End)
+    .onChange((index: number) => {
+      this.currentTabIndex = index;
+    })
     .width('100%')
+    .height('100%')
+    .animationDuration(0)
+  }
+
+  @Builder
+  TabItemBuilder(title: string, index: number, icon: string, current: number) {
+    Column() {
+      Text(icon)
+        .fontSize(22)
+        .height(28)
+      Text(title)
+        .fontSize(12)
+        .fontColor(current === index ? '#0A59F7' : '#909090')
+        .margin({ top: 2 })
+    }
+    .width('100%')
+    .height(60)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor('#FFFFFF')
   }
 }
