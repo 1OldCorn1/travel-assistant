@@ -1,0 +1,8 @@
+# DevEco / HarmonyOS
+build/
+.ohpm/
+.hvigor/
+node_modules/
+.idea/
+local.properties
+ohh-package-lock.json5
