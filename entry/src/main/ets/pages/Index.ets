@@ -1,3 +1,4 @@
+import { HomePage } from './components/HomePage';
 import { PlanPage } from './components/PlanPage';
 import { RoutePage } from './components/RoutePage';
 import { BudgetPage } from './components/BudgetPage';
@@ -12,24 +13,33 @@ struct Index {
   build() {
     Tabs({ index: this.currentTabIndex }) {
       TabContent() {
+        HomePage({
+          onNavigate: (index: number) => {
+            this.currentTabIndex = index;
+          }
+        });
+      }
+      .tabBar(this.TabItemBuilder('首页', 0, '🏠', this.currentTabIndex));
+
+      TabContent() {
         PlanPage();
       }
-      .tabBar(this.TabItemBuilder('计划', 0, '🗓️', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('计划', 1, '🗓️', this.currentTabIndex));
 
       TabContent() {
         RoutePage();
       }
-      .tabBar(this.TabItemBuilder('路线', 1, '🗺️', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('路线', 2, '🗺️', this.currentTabIndex));
 
       TabContent() {
         BudgetPage();
       }
-      .tabBar(this.TabItemBuilder('预算', 2, '💰', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('预算', 3, '💰', this.currentTabIndex));
 
       TabContent() {
         PackingPage();
       }
-      .tabBar(this.TabItemBuilder('行李', 3, '🧳', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('行李', 4, '🧳', this.currentTabIndex));
     }
     .barPosition(BarPosition.End)
     .onChange((index: number) => {
