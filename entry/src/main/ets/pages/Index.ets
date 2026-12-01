@@ -2,6 +2,7 @@ import { PlanPage } from './components/PlanPage';
 import { RoutePage } from './components/RoutePage';
 import { BudgetPage } from './components/BudgetPage';
 import { PackingPage } from './components/PackingPage';
+import { AppStyle } from '../common/AppStyle';
 
 @Entry
 @Component
@@ -43,16 +44,19 @@ struct Index {
   TabItemBuilder(title: string, index: number, icon: string, current: number) {
     Column() {
       Text(icon)
-        .fontSize(22)
+        .fontSize(AppStyle.TAB_ICON_SIZE)
         .height(28)
       Text(title)
-        .fontSize(12)
-        .fontColor(current === index ? '#0A59F7' : '#909090')
+        .fontSize(AppStyle.TAB_TEXT_SIZE)
+        .fontColor(current === index
+          ? $r('app.color.theme_primary')
+          : $r('app.color.text_secondary'))
         .margin({ top: 2 })
     }
     .width('100%')
-    .height(60)
+    .height(AppStyle.TAB_HEIGHT)
     .justifyContent(FlexAlign.Center)
-    .backgroundColor('#FFFFFF')
+    .backgroundColor($r('app.color.bg_card'))
+    .border({ width: { top: 1 }, color: $r('app.color.divider') })
   }
 }

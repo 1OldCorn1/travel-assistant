@@ -1,23 +1,18 @@
+import { CommonHeader } from '../../common/CommonHeader';
+import { AppStyle } from '../../common/AppStyle';
+
 @Component
 export struct RoutePage {
   build() {
     Column() {
-      Row() {
-        Text('路线查看')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: 20 })
-      .backgroundColor('#FFFFFF')
+      CommonHeader({ title: '路线查看' })
 
       Column() {
         Text('🗺️')
-          .fontSize(56)
+          .fontSize(AppStyle.PLACEHOLDER_ICON_SIZE)
         Text('在这里查看你的出行路线')
-          .fontSize(16)
-          .fontColor('#909090')
+          .fontSize(AppStyle.BODY_SIZE)
+          .fontColor($r('app.color.text_secondary'))
           .margin({ top: 16 })
       }
       .width('100%')
@@ -26,6 +21,6 @@ export struct RoutePage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F7F8FA')
+    .backgroundColor($r('app.color.bg_page'))
   }
 }
