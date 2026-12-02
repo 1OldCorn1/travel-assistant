@@ -1,138 +1,309 @@
 import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
+import { RouteDatabase, RouteItem } from '../../common/RouteDatabase';
+import { common } from '@kit.AbilityKit';
+import { promptAction } from '@kit.ArkUI';
 
-interface RouteItem {
-  id: number;
-  title: string;
-  from: string;
-  to: string;
-  distance: string;
-  duration: string;
-  transport: string;
-  icon: string;
-  colors: string[];
+function transportIcon(transport: string): string {
+  if (transport === '自驾') { return '🚗'; }
+  if (transport === '打车') { return '🚕'; }
+  if (transport === '步行') { return '🚶'; }
+  if (transport === '骑行') { return '🚲'; }
+  return '🗺️';
+}
+
+function transportColors(transport: string): string[] {
+  if (transport === '自驾') { return ['#4FC3F7', '#0288D1']; }
+  if (transport === '打车') { return ['#81C784', '#388E3C']; }
+  if (transport === '步行') { return ['#FFB74D', '#F57C00']; }
+  if (transport === '骑行') { return ['#4DD0E1', '#0097A7']; }
+  return ['#90A4AE', '#546E7A'];
 }
 
 @Component
 export struct RoutePage {
-  // 静态路线数据（后续可替换为数据库查询）
-  private routes: RouteItem[] = [
-    { id: 1, title: '三亚环岛游', from: '三亚市区', to: '亚龙湾', distance: '28 km', duration: '40 分钟', transport: '自驾', icon: '🚗', colors: ['#4FC3F7', '#0288D1'] },
-    { id: 2, title: '丽江古城漫步', from: '丽江站', to: '古城北门', distance: '6 km', duration: '15 分钟', transport: '打车', icon: '🚕', colors: ['#81C784', '#388E3C'] },
-    { id: 3, title: '成都美食探索', from: '春熙路', to: '宽窄巷子', distance: '3 km', duration: '20 分钟', transport: '步行', icon: '🚶', colors: ['#FFB74D', '#F57C00'] },
-    { id: 4, title: '厦门海边骑行', from: '曾厝垵', to: '环岛路', distance: '12 km', duration: '50 分钟', transport: '骑行', icon: '🚲', colors: ['#4DD0E1', '#0097A7'] },
-  ];
+  @State routes: RouteItem[] = [];
+  @State showAdd: boolean = false;
+  @State showDetail: boolean = false;
+  @State current: RouteItem | null = null;
+
+  @State inputTitle: string = '';
+  @State inputFrom: string = '';
+  @State inputTo: string = '';
+  @State inputDistance: string = '';
+  @State inputDuration: string = '';
+  @State inputTransport: string = '自驾';
+
+  private db: RouteDatabase = RouteDatabase.getInstance();
+
+  async aboutToAppear(): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    await this.db.init(context);
+    await this.refresh();
+  }
+
+  async refresh(): Promise<void> {
+    this.routes = await this.db.queryAll();
+  }
+
+  async save(): Promise<void> {
+    if (this.inputTitle.trim() === '' ||
+      this.inputFrom.trim() === '' ||
+      this.inputTo.trim() === '') {
+      promptAction.showToast({ message: '请填写路线名称、起点和终点' });
+      return;
+    }
+    const rowId: number = await this.db.addRoute({
+      title: this.inputTitle.trim(),
+      from: this.inputFrom.trim(),
+      to: this.inputTo.trim(),
+      distance: this.inputDistance.trim(),
+      duration: this.inputDuration.trim(),
+      transport: this.inputTransport
+    });
+    if (rowId > 0) {
+      promptAction.showToast({ message: '路线保存成功' });
+      this.inputTitle = '';
+      this.inputFrom = '';
+      this.inputTo = '';
+      this.inputDistance = '';
+      this.inputDuration = '';
+      this.inputTransport = '自驾';
+      this.showAdd = false;
+      await this.refresh();
+    } else {
+      promptAction.showToast({ message: '保存失败，请重试' });
+    }
+  }
 
   build() {
-    Column() {
-      CommonHeader({ title: '路线查看' })
+    Stack() {
+      // ===== 主页面 =====
+      Column() {
+        CommonHeader({ title: '路线查看' })
 
-      Scroll() {
-        Column() {
-          // 概览卡片
-          Column() {
-            Row() {
-              Column() {
-                Text('我的出行路线')
-                  .fontSize(AppStyle.TITLE_SIZE)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#FFFFFF')
-                Text('共 ' + this.routes.length + ' 条路线 · 一站式规划你的行程')
-                  .fontSize(AppStyle.SUB_SIZE)
-                  .fontColor('#E8F0FF')
-                  .margin({ top: 6 })
-              }
-              .alignItems(HorizontalAlign.Start)
-              .layoutWeight(1)
-
-              Text('🗺️')
-                .fontSize(44)
-            }
-            .width('100%')
-            .padding(18)
-          }
-          .width('100%')
-          .margin({ top: 16 })
-          .borderRadius(12)
-          .linearGradient({
-            angle: 135,
-            colors: [['#0A59F7', 0], ['#00B4D8', 1]]
-          })
-
-          // 列表标题
-          Text('路线列表')
-            .fontSize(AppStyle.TITLE_SIZE)
-            .fontWeight(FontWeight.Bold)
-            .fontColor($r('app.color.text_primary'))
-            .width('100%')
-            .margin({ top: 24, bottom: 12 })
-
-          // 路线卡片列表
-          ForEach(this.routes, (item: RouteItem) => {
-            Column() {
-              Row() {
-                // 左侧图标
-                Column() {
-                  Text(item.icon)
-                    .fontSize(26)
-                }
-                .width(48)
-                .height(48)
-                .borderRadius(24)
-                .linearGradient({
-                  angle: 135,
-                  colors: [[item.colors[0], 0], [item.colors[1], 1]]
-                })
-                .justifyContent(FlexAlign.Center)
-
-                // 中间信息
-                Column() {
-                  Text(item.title)
-                    .fontSize(AppStyle.BODY_SIZE)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor($r('app.color.text_primary'))
-                  Text(item.from + ' → ' + item.to)
-                    .fontSize(AppStyle.SUB_SIZE)
-                    .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 4 })
-                  Text(item.distance + ' · ' + item.duration)
-                    .fontSize(12)
-                    .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 4 })
-                }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1)
-                .padding({ left: 12 })
-
-                // 右侧交通方式标签
-                Text(item.transport)
-                  .fontSize(12)
-                  .fontColor($r('app.color.theme_primary'))
-                  .backgroundColor($r('app.color.theme_primary_light'))
-                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                  .borderRadius(10)
-              }
-              .width('100%')
-              .padding(14)
-            }
-            .width('100%')
-            .backgroundColor($r('app.color.bg_card'))
-            .borderRadius(12)
-            .margin({ bottom: 12 })
-          }, (item: RouteItem) => item.id.toString())
+        Row() {
+          Button('＋ 新增路线')
+            .fontSize(15)
+            .backgroundColor($r('app.color.theme_primary'))
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .onClick(() => {
+              this.showAdd = true;
+            })
         }
         .width('100%')
+        .justifyContent(FlexAlign.End)
         .padding({
-          left: AppStyle.PAGE_PADDING,
           right: AppStyle.PAGE_PADDING,
-          bottom: 24
+          top: 12,
+          bottom: 8
         })
+
+        Scroll() {
+          Column() {
+            if (this.routes.length === 0) {
+              Column() {
+                Text('🗺️')
+                  .fontSize(48)
+                Text('暂无路线，点击上方「新增路线」开始规划')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 12 })
+              }
+              .width('100%')
+              .padding({ top: 100 })
+              .justifyContent(FlexAlign.Center)
+            } else {
+              ForEach(this.routes, (item: RouteItem) => {
+                Row() {
+                  Column() {
+                    Text(transportIcon(item.transport))
+                      .fontSize(24)
+                  }
+                  .width(46)
+                  .height(46)
+                  .borderRadius(23)
+                  .linearGradient({
+                    angle: 135,
+                    colors: [
+                      [transportColors(item.transport)[0], 0],
+                      [transportColors(item.transport)[1], 1]
+                    ]
+                  })
+                  .justifyContent(FlexAlign.Center)
+
+                  Column() {
+                    Text(item.title)
+                      .fontSize(AppStyle.BODY_SIZE)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor($r('app.color.text_primary'))
+                    Text(item.from + ' → ' + item.to)
+                      .fontSize(AppStyle.SUB_SIZE)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 4 })
+                    Text(item.distance + ' · ' + item.duration + ' · ' + item.transport)
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 4 })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+                  .padding({ left: 12 })
+
+                  Text('›')
+                    .fontSize(26)
+                    .fontColor($r('app.color.text_secondary'))
+                }
+                .width('100%')
+                .padding(14)
+                .backgroundColor($r('app.color.bg_card'))
+                .borderRadius(12)
+                .margin({ bottom: 12 })
+                .onClick(() => {
+                  this.current = item;
+                  this.showDetail = true;
+                })
+              }, (item: RouteItem) => item.id.toString())
+            }
+          }
+          .width('100%')
+          .padding({
+            left: AppStyle.PAGE_PADDING,
+            right: AppStyle.PAGE_PADDING,
+            bottom: 24
+          })
+        }
+        .width('100%')
+        .layoutWeight(1)
       }
       .width('100%')
-      .layoutWeight(1)
+      .height('100%')
+      .backgroundColor($r('app.color.bg_page'))
+
+      // ===== 新增路线弹窗 =====
+      if (this.showAdd) {
+        Column() {
+          Column() {
+            Text('新增路线')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ bottom: 16 })
+
+            TextInput({ placeholder: '路线名称', text: this.inputTitle })
+              .onChange((v: string) => { this.inputTitle = v; })
+            TextInput({ placeholder: '起点', text: this.inputFrom })
+              .onChange((v: string) => { this.inputFrom = v; })
+              .margin({ top: 10 })
+            TextInput({ placeholder: '终点', text: this.inputTo })
+              .onChange((v: string) => { this.inputTo = v; })
+              .margin({ top: 10 })
+            TextInput({ placeholder: '距离（如 28 km）', text: this.inputDistance })
+              .onChange((v: string) => { this.inputDistance = v; })
+              .margin({ top: 10 })
+            TextInput({ placeholder: '时长（如 40 分钟）', text: this.inputDuration })
+              .onChange((v: string) => { this.inputDuration = v; })
+              .margin({ top: 10 })
+
+            Text('交通方式')
+              .fontSize(AppStyle.SUB_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 14, bottom: 6 })
+
+            Row({ space: 10 }) {
+              ForEach(['自驾', '打车', '步行', '骑行'], (t: string) => {
+                Text(t)
+                  .fontSize(13)
+                  .fontColor(this.inputTransport === t
+                    ? $r('app.color.theme_primary')
+                    : $r('app.color.text_secondary'))
+                  .backgroundColor(this.inputTransport === t
+                    ? $r('app.color.theme_primary_light')
+                    : $r('app.color.bg_page'))
+                  .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                  .borderRadius(12)
+                  .onClick(() => { this.inputTransport = t; })
+              })
+            }
+
+            Row({ space: 12 }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.showAdd = false; })
+              Button('保存')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.theme_primary'))
+                .onClick(() => { this.save(); })
+            }
+            .width('100%')
+            .margin({ top: 20 })
+          }
+          .width('88%')
+          .padding(20)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(16)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .justifyContent(FlexAlign.Center)
+      }
+
+      // ===== 详情弹窗 =====
+      if (this.showDetail && this.current !== null) {
+        Column() {
+          Column() {
+            Text('路线详情')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ bottom: 16 })
+
+            Text(this.current!.title)
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.theme_primary'))
+
+            Text('起点：' + this.current!.from)
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 14 })
+            Text('终点：' + this.current!.to)
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 8 })
+            Text('距离：' + this.current!.distance)
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 8 })
+            Text('时长：' + this.current!.duration)
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 8 })
+            Text('交通方式：' + this.current!.transport)
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_primary'))
+              .margin({ top: 8 })
+
+            Button('关闭')
+              .width('100%')
+              .margin({ top: 24 })
+              .backgroundColor($r('app.color.theme_primary'))
+              .onClick(() => { this.showDetail = false; })
+          }
+          .width('86%')
+          .padding(20)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(16)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .justifyContent(FlexAlign.Center)
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.bg_page'))
   }
 }
