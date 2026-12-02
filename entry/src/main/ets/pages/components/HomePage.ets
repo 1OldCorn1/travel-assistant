@@ -7,6 +7,15 @@ interface FeatureItem {
   target: number;
 }
 
+interface DestinationItem {
+  name: string;
+  province: string;
+  desc: string;
+  icon: string;
+  rating: string;
+  colors: string[];
+}
+
 @Component
 export struct HomePage {
   onNavigate: (index: number) => void = () => {};
@@ -16,6 +25,15 @@ export struct HomePage {
     { icon: '🗺️', title: '路线查看', desc: '规划出行路径', target: 2 },
     { icon: '💰', title: '旅行预算', desc: '统计旅行开支', target: 3 },
     { icon: '🧳', title: '行李清单', desc: '整理随身物品', target: 4 },
+  ];
+
+  // 推荐目的地静态数据
+  private destinations: DestinationItem[] = [
+    { name: '三亚', province: '海南 · 海岛度假', desc: '阳光沙滩，热带风情', icon: '🏖️', rating: '4.9', colors: ['#4FC3F7', '#0288D1'] },
+    { name: '丽江', province: '云南 · 古城雪山', desc: '漫步古城，感受浪漫', icon: '🏔️', rating: '4.8', colors: ['#81C784', '#388E3C'] },
+    { name: '成都', province: '四川 · 美食之都', desc: '品尝美食，邂逅熊猫', icon: '🐼', rating: '4.8', colors: ['#FFB74D', '#F57C00'] },
+    { name: '厦门', province: '福建 · 海上花园', desc: '文艺街巷，面朝大海', icon: '🌊', rating: '4.7', colors: ['#4DD0E1', '#0097A7'] },
+    { name: '西安', province: '陕西 · 千年古都', desc: '触摸历史，梦回长安', icon: '🏯', rating: '4.8', colors: ['#BA68C8', '#7B1FA2'] },
   ];
 
   build() {
@@ -101,6 +119,72 @@ export struct HomePage {
         .rowsGap(12)
         .width('100%')
         .height(280)
+
+        // ===== 新增：推荐目的地 =====
+        Text('推荐目的地')
+          .fontSize(AppStyle.TITLE_SIZE)
+          .fontWeight(FontWeight.Bold)
+          .fontColor($r('app.color.text_primary'))
+          .width('100%')
+          .margin({ top: 24, bottom: 12 })
+
+        Scroll() {
+          Row({ space: 12 }) {
+            ForEach(this.destinations, (item: DestinationItem) => {
+              Column() {
+                // 图片区（渐变 + emoji 占位）
+                Column() {
+                  Text(item.icon)
+                    .fontSize(44)
+                }
+                .width('100%')
+                .height(96)
+                .borderRadius({
+                  topLeft: 12, topRight: 12,
+                  bottomLeft: 0, bottomRight: 0
+                })
+                .linearGradient({
+                  angle: 135,
+                  colors: [[item.colors[0], 0], [item.colors[1], 1]]
+                })
+                .justifyContent(FlexAlign.Center)
+
+                // 文字区
+                Column() {
+                  Text(item.name)
+                    .fontSize(AppStyle.BODY_SIZE)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.text_primary'))
+                  Text(item.province)
+                    .fontSize(AppStyle.SUB_SIZE)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ top: 2 })
+                  Text(item.desc)
+                    .fontSize(12)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ top: 6 })
+                    .maxLines(2)
+                  Text('⭐ ' + item.rating)
+                    .fontSize(12)
+                    .fontColor('#FF8F00')
+                    .margin({ top: 8 })
+                }
+                .width('100%')
+                .padding(10)
+                .alignItems(HorizontalAlign.Start)
+              }
+              .width(148)
+              .backgroundColor($r('app.color.bg_card'))
+              .borderRadius(12)
+              .clip(true)
+            }, (item: DestinationItem) => item.name)
+          }
+          .padding({ right: 20 })
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+        // ============================
       }
       .width('100%')
       .padding({
