@@ -1,26 +1,427 @@
 import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
+import { PlanDatabase, PlanItem, DayPlan, PlanInput } from '../../common/PlanDatabase';
+import { common } from '@kit.AbilityKit';
+import { promptAction } from '@kit.ArkUI';
 
 @Component
 export struct PlanPage {
-  build() {
-    Column() {
-      CommonHeader({ title: '旅行计划' })
+  @State plans: PlanItem[] = [];
+  @State isLoading: boolean = true;
+  @State showForm: boolean = false;
+  @State editingId: number = -1;   // -1 表示新增，否则表示正在编辑的 id
 
+  @State inputTitle: string = '';
+  @State inputDestination: string = '';
+  @State inputStartDate: string = '';
+  @State inputEndDate: string = '';
+  @State inputDays: DayPlan[] = [];
+  @State inputNote: string = '';
+
+  private db: PlanDatabase = PlanDatabase.getInstance();
+
+  async aboutToAppear(): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    await this.db.init(context);
+    await this.refresh();
+    this.isLoading = false;
+  }
+
+  async refresh(): Promise<void> {
+    this.plans = await this.db.queryAll();
+  }
+
+  private formatDate(d: Date): string {
+    const y: number = d.getFullYear();
+    const m: number = d.getMonth() + 1;
+    const day: number = d.getDate();
+    const mm: string = m < 10 ? '0' + m : m.toString();
+    const dd: string = day < 10 ? '0' + day : day.toString();
+    return `${y}-${mm}-${dd}`;
+  }
+
+  private formatToday(): string {
+    return this.formatDate(new Date());
+  }
+
+  // 出行日期选择器
+  private pickDate(isStart: boolean): void {
+    const now: Date = new Date();
+    DatePickerDialog.show({
+      start: new Date(now.getFullYear(), 0, 1),
+      end: new Date(now.getFullYear() + 2, 11, 31),
+      selected: now,
+      onAccept: (dateResult: DatePickerResult) => {
+        const y: number = dateResult.year;
+        const m: number = dateResult.month;
+        const d: number = dateResult.day;
+        const mm: string = m < 10 ? '0' + m : m.toString();
+        const dd: string = d < 10 ? '0' + d : d.toString();
+        const dateStr: string = `${y}-${mm}-${dd}`;
+        if (isStart) {
+          this.inputStartDate = dateStr;
+        } else {
+          this.inputEndDate = dateStr;
+        }
+      }
+    });
+  }
+
+  // 添加一天：日期自动按「出发日期 + 已有天数」推算
+  private addDay(): void {
+    const base: string = this.inputStartDate !== '' ? this.inputStartDate : this.formatToday();
+    const parts: string[] = base.split('-');
+    const y: number = Number(parts[0]);
+    const m: number = Number(parts[1]);
+    const d: number = Number(parts[2]);
+    const dt: Date = new Date(y, m - 1, d + this.inputDays.length);
+    const day: DayPlan = {
+      date: this.formatDate(dt),
+      content: ''
+    };
+    const newDays: DayPlan[] = this.inputDays.slice();
+    newDays.push(day);
+    this.inputDays = newDays;
+  }
+
+  private removeDay(index: number): void {
+    const newDays: DayPlan[] = this.inputDays.slice();
+    newDays.splice(index, 1);
+    this.inputDays = newDays;
+  }
+
+  private updateDayDate(index: number, value: string): void {
+    const newDays: DayPlan[] = this.inputDays.slice();
+    const day: DayPlan = newDays[index];
+    day.date = value;
+    this.inputDays = newDays;
+  }
+
+  private updateDayContent(index: number, value: string): void {
+    const newDays: DayPlan[] = this.inputDays.slice();
+    const day: DayPlan = newDays[index];
+    day.content = value;
+    this.inputDays = newDays;
+  }
+
+  // 打开新增表单
+  private openAdd(): void {
+    this.editingId = -1;
+    this.inputTitle = '';
+    this.inputDestination = '';
+    this.inputStartDate = this.formatToday();
+    this.inputEndDate = this.formatToday();
+    this.inputDays = [];
+    this.inputNote = '';
+    this.showForm = true;
+  }
+
+  // 打开编辑表单：把已有计划填回去
+  private openEdit(item: PlanItem): void {
+    this.editingId = item.id;
+    this.inputTitle = item.title;
+    this.inputDestination = item.destination;
+    this.inputStartDate = item.startDate;
+    this.inputEndDate = item.endDate;
+    this.inputDays = item.days.slice();
+    this.inputNote = item.note;
+    this.showForm = true;
+  }
+
+  async save(): Promise<void> {
+    if (this.inputTitle.trim() === '' || this.inputDestination.trim() === '') {
+      promptAction.showToast({ message: '请填写计划名称和目的地' });
+      return;
+    }
+    const input: PlanInput = {
+      title: this.inputTitle.trim(),
+      destination: this.inputDestination.trim(),
+      startDate: this.inputStartDate,
+      endDate: this.inputEndDate,
+      daysJson: JSON.stringify(this.inputDays),
+      note: this.inputNote.trim()
+    };
+    let ok: number = -1;
+    if (this.editingId === -1) {
+      ok = await this.db.addPlan(input);
+    } else {
+      ok = await this.db.updatePlan(this.editingId, input);
+    }
+    if (ok >= 0) {
+      promptAction.showToast({
+        message: this.editingId === -1 ? '计划创建成功' : '计划修改成功'
+      });
+      this.showForm = false;
+      await this.refresh();
+    } else {
+      promptAction.showToast({ message: '保存失败，请重试' });
+    }
+  }
+
+  async deletePlan(id: number): Promise<void> {
+    const result: number = await this.db.deletePlan(id);
+    if (result > 0) {
+      promptAction.showToast({ message: '计划已删除' });
+      await this.refresh();
+    }
+  }
+
+  build() {
+    Stack() {
+      // ===== 主页面 =====
       Column() {
-        Text('🗓️')
-          .fontSize(AppStyle.PLACEHOLDER_ICON_SIZE)
-        Text('在这里创建和管理你的旅行计划')
-          .fontSize(AppStyle.BODY_SIZE)
-          .fontColor($r('app.color.text_secondary'))
-          .margin({ top: 16 })
+        CommonHeader({ title: '旅行计划' })
+
+        Row() {
+          Button('＋ 新增计划')
+            .fontSize(15)
+            .backgroundColor($r('app.color.theme_primary'))
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .onClick(() => {
+              this.openAdd();
+            })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.End)
+        .padding({
+          right: AppStyle.PAGE_PADDING,
+          top: 12,
+          bottom: 8
+        })
+
+        Scroll() {
+          Column() {
+            if (this.isLoading) {
+              Column() {
+                Text('加载中...')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+              }
+              .width('100%')
+              .padding({ top: 100 })
+              .justifyContent(FlexAlign.Center)
+            } else if (this.plans.length === 0) {
+              Column() {
+                Text('🗓️')
+                  .fontSize(48)
+                Text('暂无计划，点击上方「新增计划」开始安排')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 12 })
+              }
+              .width('100%')
+              .padding({ top: 100 })
+              .justifyContent(FlexAlign.Center)
+            } else {
+              ForEach(this.plans, (item: PlanItem) => {
+                Row() {
+                  Column() {
+                    Text('🗓️')
+                      .fontSize(24)
+                  }
+                  .width(46)
+                  .height(46)
+                  .borderRadius(23)
+                  .backgroundColor($r('app.color.theme_primary_light'))
+                  .justifyContent(FlexAlign.Center)
+
+                  Column() {
+                    Text(item.title)
+                      .fontSize(AppStyle.BODY_SIZE)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor($r('app.color.text_primary'))
+                    Text('📍 ' + item.destination)
+                      .fontSize(AppStyle.SUB_SIZE)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 4 })
+                    Text(item.startDate + ' ~ ' + item.endDate)
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 4 })
+                    Text('共 ' + item.days.length + ' 天安排')
+                      .fontSize(12)
+                      .fontColor($r('app.color.theme_primary'))
+                      .margin({ top: 4 })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+                  .padding({ left: 12 })
+
+                  Column() {
+                    Text('✎')
+                      .fontSize(18)
+                      .fontColor($r('app.color.theme_primary'))
+                      .padding(6)
+                      .onClick(() => {
+                        this.openEdit(item);
+                      })
+                    Text('✕')
+                      .fontSize(18)
+                      .fontColor($r('app.color.text_secondary'))
+                      .padding(6)
+                      .onClick(() => {
+                        this.deletePlan(item.id);
+                      })
+                  }
+                }
+                .width('100%')
+                .padding(14)
+                .backgroundColor($r('app.color.bg_card'))
+                .borderRadius(12)
+                .margin({ bottom: 12 })
+                .onClick(() => {
+                  this.openEdit(item);
+                })
+              }, (item: PlanItem) => item.id.toString())
+            }
+          }
+          .width('100%')
+          .padding({
+            left: AppStyle.PAGE_PADDING,
+            right: AppStyle.PAGE_PADDING,
+            bottom: 24
+          })
+        }
+        .width('100%')
+        .layoutWeight(1)
       }
       .width('100%')
-      .layoutWeight(1)
-      .justifyContent(FlexAlign.Center)
+      .height('100%')
+      .backgroundColor($r('app.color.bg_page'))
+
+      // ===== 新增/编辑共用弹窗 =====
+      if (this.showForm) {
+        Column() {
+          Column() {
+            Scroll() {
+              Column() {
+                Text(this.editingId === -1 ? '新增计划' : '修改计划')
+                  .fontSize(AppStyle.TITLE_SIZE)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.text_primary'))
+                  .margin({ bottom: 16 })
+
+                TextInput({ placeholder: '计划名称', text: this.inputTitle })
+                  .onChange((v: string) => { this.inputTitle = v; })
+                TextInput({ placeholder: '目的地', text: this.inputDestination })
+                  .onChange((v: string) => { this.inputDestination = v; })
+                  .margin({ top: 10 })
+
+                // 出行日期：出发
+                Row() {
+                  Text('出发日期')
+                    .fontSize(AppStyle.SUB_SIZE)
+                    .fontColor($r('app.color.text_secondary'))
+                  Blank()
+                  Text(this.inputStartDate !== '' ? this.inputStartDate : '点击选择')
+                    .fontSize(AppStyle.BODY_SIZE)
+                    .fontColor($r('app.color.theme_primary'))
+                  Text('▾')
+                    .fontSize(14)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ left: 6 })
+                }
+                .width('100%')
+                .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+                .margin({ top: 10 })
+                .backgroundColor($r('app.color.bg_page'))
+                .borderRadius(8)
+                .onClick(() => {
+                  this.pickDate(true);
+                })
+
+                // 出行日期：返回
+                Row() {
+                  Text('返回日期')
+                    .fontSize(AppStyle.SUB_SIZE)
+                    .fontColor($r('app.color.text_secondary'))
+                  Blank()
+                  Text(this.inputEndDate !== '' ? this.inputEndDate : '点击选择')
+                    .fontSize(AppStyle.BODY_SIZE)
+                    .fontColor($r('app.color.theme_primary'))
+                  Text('▾')
+                    .fontSize(14)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ left: 6 })
+                }
+                .width('100%')
+                .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+                .margin({ top: 8 })
+                .backgroundColor($r('app.color.bg_page'))
+                .borderRadius(8)
+                .onClick(() => {
+                  this.pickDate(false);
+                })
+
+                Text('每日安排')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: 14, bottom: 6 })
+
+                ForEach(this.inputDays, (day: DayPlan, index: number) => {
+                  Row() {
+                    TextInput({ placeholder: '日期', text: day.date })
+                      .width(110)
+                      .fontSize(13)
+                      .onChange((v: string) => { this.updateDayDate(index, v); })
+                    TextInput({ placeholder: '当天安排', text: day.content })
+                      .layoutWeight(1)
+                      .fontSize(13)
+                      .margin({ left: 8 })
+                      .onChange((v: string) => { this.updateDayContent(index, v); })
+                    Text('✕')
+                      .fontSize(16)
+                      .fontColor($r('app.color.text_secondary'))
+                      .padding(6)
+                      .onClick(() => { this.removeDay(index); })
+                  }
+                  .width('100%')
+                  .margin({ bottom: 8 })
+                }, (day: DayPlan, index: number) => index.toString())
+
+                Button('＋ 添加一天')
+                  .fontSize(13)
+                  .backgroundColor($r('app.color.theme_primary_light'))
+                  .fontColor($r('app.color.theme_primary'))
+                  .width('100%')
+                  .margin({ top: 4 })
+                  .onClick(() => {
+                    this.addDay();
+                  })
+
+                TextInput({ placeholder: '备注（可选）', text: this.inputNote })
+                  .margin({ top: 14 })
+
+                Row({ space: 12 }) {
+                  Button('取消')
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.text_secondary'))
+                    .onClick(() => { this.showForm = false; })
+                  Button('保存')
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.theme_primary'))
+                    .onClick(() => { this.save(); })
+                }
+                .width('100%')
+                .margin({ top: 20 })
+              }
+              .width('100%')
+            }
+            .width('100%')
+          }
+          .width('90%')
+          .constraintSize({ maxHeight: '85%' })
+          .padding(20)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(16)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .justifyContent(FlexAlign.Center)
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.bg_page'))
   }
 }
