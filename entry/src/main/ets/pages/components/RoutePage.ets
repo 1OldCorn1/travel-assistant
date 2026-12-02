@@ -40,6 +40,9 @@ export struct RoutePage {
     const context = getContext(this) as common.UIAbilityContext;
     await this.db.init(context);
     await this.refresh();
+    if (this.inputStartTime === '') {
+      this.inputStartTime = this.formatNow();
+    }
   }
 
   async refresh(): Promise<void> {
@@ -71,7 +74,7 @@ export struct RoutePage {
       this.inputDistance = '';
       this.inputDuration = '';
       this.inputTransport = '自驾';
-      this.inputStartTime = '';
+      this.inputStartTime = this.formatNow();
       this.inputWaypoints = '';
       this.showAdd = false;
       await this.refresh();
@@ -80,8 +83,46 @@ export struct RoutePage {
     }
   }
 
+  // 格式化当前时间：yyyy-MM-dd HH:mm
+  private formatNow(): string {
+    const d: Date = new Date();
+    const y: number = d.getFullYear();
+    const m: number = d.getMonth() + 1;
+    const day: number = d.getDate();
+    const h: number = d.getHours();
+    const min: number = d.getMinutes();
+    const hh: string = h < 10 ? '0' + h : h.toString();
+    const mm: string = min < 10 ? '0' + min : min.toString();
+    return `${y}-${m}-${day} ${hh}:${mm}`;
+  }
+
+  // 弹出日期+时间选择器
+  private pickStartTime(): void {
+    const now: Date = new Date();
+    DatePickerDialog.show({
+      start: new Date(now.getFullYear(), 0, 1),
+      end: new Date(now.getFullYear() + 2, 11, 31),
+      selected: now,
+      onAccept: (dateResult: DatePickerResult) => {
+        TimePickerDialog.show({
+          selected: now,
+          useMilitaryTime: true,
+          onAccept: (timeResult: TimePickerResult) => {
+            const h: number = timeResult.hour;
+            const min: number = timeResult.minute;
+            const hh: string = h < 10 ? '0' + h : h.toString();
+            const mm: string = min < 10 ? '0' + min : min.toString();
+            this.inputStartTime =
+              `${dateResult.year}-${dateResult.month}-${dateResult.day} ${hh}:${mm}`;
+          }
+        });
+      }
+    });
+  }
+
   build() {
     Stack() {
+      // ===== 主页面 =====
       Column() {
         CommonHeader({ title: '路线查看' })
 
@@ -163,7 +204,6 @@ export struct RoutePage {
                 .borderRadius(12)
                 .margin({ bottom: 12 })
                 .onClick(() => {
-                  // 带参数跳转到详情页
                   router.pushUrl({
                     url: 'pages/RouteDetailPage',
                     params: { route: item }
@@ -186,7 +226,7 @@ export struct RoutePage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // 新增路线弹窗
+      // ===== 新增路线弹窗 =====
       if (this.showAdd) {
         Column() {
           Column() {
@@ -204,9 +244,30 @@ export struct RoutePage {
             TextInput({ placeholder: '终点', text: this.inputTo })
               .onChange((v: string) => { this.inputTo = v; })
               .margin({ top: 10 })
-            TextInput({ placeholder: '出发时间（如 09:00）', text: this.inputStartTime })
-              .onChange((v: string) => { this.inputStartTime = v; })
-              .margin({ top: 10 })
+
+            // 出发时间：可点击的时间选择器
+            Row() {
+              Text('出发时间')
+                .fontSize(AppStyle.SUB_SIZE)
+                .fontColor($r('app.color.text_secondary'))
+              Blank()
+              Text(this.inputStartTime !== '' ? this.inputStartTime : '点击选择时间')
+                .fontSize(AppStyle.BODY_SIZE)
+                .fontColor($r('app.color.theme_primary'))
+              Text('▾')
+                .fontSize(14)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ left: 6 })
+            }
+            .width('100%')
+            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+            .margin({ top: 10 })
+            .backgroundColor($r('app.color.bg_page'))
+            .borderRadius(8)
+            .onClick(() => {
+              this.pickStartTime();
+            })
+
             TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
               .onChange((v: string) => { this.inputWaypoints = v; })
               .margin({ top: 10 })
