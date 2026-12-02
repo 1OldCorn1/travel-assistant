@@ -19,27 +19,27 @@ struct Index {
           }
         });
       }
-      .tabBar(this.TabItemBuilder('首页', 0, '🏠', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('首页', 0, '🏠'));
 
       TabContent() {
         PlanPage();
       }
-      .tabBar(this.TabItemBuilder('计划', 1, '🗓️', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('计划', 1, '🗓️'));
 
       TabContent() {
         RoutePage();
       }
-      .tabBar(this.TabItemBuilder('路线', 2, '🗺️', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('路线', 2, '🗺️'));
 
       TabContent() {
         BudgetPage();
       }
-      .tabBar(this.TabItemBuilder('预算', 3, '💰', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('预算', 3, '💰'));
 
       TabContent() {
         PackingPage();
       }
-      .tabBar(this.TabItemBuilder('行李', 4, '🧳', this.currentTabIndex));
+      .tabBar(this.TabItemBuilder('行李', 4, '🧳'));
     }
     .barPosition(BarPosition.End)
     .onChange((index: number) => {
@@ -51,14 +51,15 @@ struct Index {
   }
 
   @Builder
-  TabItemBuilder(title: string, index: number, icon: string, current: number) {
+  TabItemBuilder(title: string, index: number, icon: string) {
     Column() {
       Text(icon)
         .fontSize(AppStyle.TAB_ICON_SIZE)
         .height(28)
       Text(title)
         .fontSize(AppStyle.TAB_TEXT_SIZE)
-        .fontColor(current === index
+        // 关键：直接读 @State，状态变化会触发 Builder 重建
+        .fontColor(this.currentTabIndex === index
           ? $r('app.color.theme_primary')
           : $r('app.color.text_secondary'))
         .margin({ top: 2 })

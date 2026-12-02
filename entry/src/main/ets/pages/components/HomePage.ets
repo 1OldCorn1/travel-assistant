@@ -120,7 +120,7 @@ export struct HomePage {
         .width('100%')
         .height(280)
 
-        // ===== 新增：推荐目的地 =====
+        // ===== 修复：推荐目的地（卡片高度统一 + 内层滚动明确高度） =====
         Text('推荐目的地')
           .fontSize(AppStyle.TITLE_SIZE)
           .fontWeight(FontWeight.Bold)
@@ -135,10 +135,10 @@ export struct HomePage {
                 // 图片区（渐变 + emoji 占位）
                 Column() {
                   Text(item.icon)
-                    .fontSize(44)
+                    .fontSize(40)
                 }
                 .width('100%')
-                .height(96)
+                .height(88)
                 .borderRadius({
                   topLeft: 12, topRight: 12,
                   bottomLeft: 0, bottomRight: 0
@@ -170,10 +170,12 @@ export struct HomePage {
                     .margin({ top: 8 })
                 }
                 .width('100%')
+                .layoutWeight(1)   // 占满剩余高度，各卡片文字区对齐
                 .padding(10)
                 .alignItems(HorizontalAlign.Start)
               }
-              .width(148)
+              .width(140)
+              .height(210)         // 卡片固定高度，统一不齐
               .backgroundColor($r('app.color.bg_card'))
               .borderRadius(12)
               .clip(true)
@@ -184,6 +186,7 @@ export struct HomePage {
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         .width('100%')
+        .height(210)               // 关键：内层 Scroll 明确高度
         // ============================
       }
       .width('100%')
