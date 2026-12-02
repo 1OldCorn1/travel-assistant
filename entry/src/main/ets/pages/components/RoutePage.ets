@@ -24,12 +24,15 @@ function transportColors(transport: string): string[] {
 export struct RoutePage {
   @State routes: RouteItem[] = [];
   @State showAdd: boolean = false;
+  @State isLoading: boolean = true;   // 加载态，避免首帧闪烁
 
   @State inputTitle: string = '';
   @State inputFrom: string = '';
   @State inputTo: string = '';
-  @State inputDistance: string = '';
-  @State inputDuration: string = '';
+  @State inputDistance: string = '';       // 距离数值
+  @State inputDistanceUnit: string = 'km'; // 距离单位，默认 km
+  @State inputDuration: string = '';       // 用时数值
+  @State inputDurationUnit: string = '分钟'; // 用时单位，默认分钟
   @State inputTransport: string = '自驾';
   @State inputStartTime: string = '';
   @State inputWaypoints: string = '';
@@ -40,6 +43,8 @@ export struct RoutePage {
     const context = getContext(this) as common.UIAbilityContext;
     await this.db.init(context);
     await this.refresh();
+    await this.db.dumpTable();   // 启动时打印整张表到 Log 窗口
+    this.isLoading = false;      // 数据加载完再显示列表
     if (this.inputStartTime === '') {
       this.inputStartTime = this.formatNow();
     }
@@ -56,12 +61,18 @@ export struct RoutePage {
       promptAction.showToast({ message: '请填写路线名称、起点和终点' });
       return;
     }
+    const distanceText: string = this.inputDistance.trim() !== ''
+      ? this.inputDistance.trim() + ' ' + this.inputDistanceUnit
+      : '';
+    const durationText: string = this.inputDuration.trim() !== ''
+      ? this.inputDuration.trim() + ' ' + this.inputDurationUnit
+      : '';
     const rowId: number = await this.db.addRoute({
       title: this.inputTitle.trim(),
       from: this.inputFrom.trim(),
       to: this.inputTo.trim(),
-      distance: this.inputDistance.trim(),
-      duration: this.inputDuration.trim(),
+      distance: distanceText,
+      duration: durationText,
       transport: this.inputTransport,
       startTime: this.inputStartTime.trim(),
       waypoints: this.inputWaypoints.trim()
@@ -72,12 +83,15 @@ export struct RoutePage {
       this.inputFrom = '';
       this.inputTo = '';
       this.inputDistance = '';
+      this.inputDistanceUnit = 'km';
       this.inputDuration = '';
+      this.inputDurationUnit = '分钟';
       this.inputTransport = '自驾';
       this.inputStartTime = this.formatNow();
       this.inputWaypoints = '';
       this.showAdd = false;
       await this.refresh();
+      await this.db.dumpTable();   // 保存后打印最新数据
     } else {
       promptAction.showToast({ message: '保存失败，请重试' });
     }
@@ -120,6 +134,34 @@ export struct RoutePage {
     });
   }
 
+  // 数值+单位输入行（距离/用时通用）
+  @Builder
+  NumberWithUnit(label: string, value: string, unit: string,
+                 units: string[], onChangeValue: (v: string) => void,
+                 onChangeUnit: (u: string) => void) {
+    Row() {
+      Text(label)
+        .fontSize(AppStyle.SUB_SIZE)
+        .fontColor($r('app.color.text_secondary'))
+        .width(60)
+      TextInput({ placeholder: '输入数值', text: value })
+        .type(InputType.Number)
+        .layoutWeight(1)
+        .onChange((v: string) => { onChangeValue(v); })
+      Select(this.buildOptions(units))
+        .selected(units.indexOf(unit))
+        .onSelect((index: number) => { onChangeUnit(units[index]); })
+        .width(90)
+    }
+    .width('100%')
+    .margin({ top: 10 })
+  }
+
+  // 把字符串数组转成 Select 所需的 SelectOption[]，显式类型注解避免匿名对象字面量报错
+  private buildOptions(units: string[]): SelectOption[] {
+    return units.map((u: string): SelectOption => ({ value: u }));
+  }
+
   build() {
     Stack() {
       // ===== 主页面 =====
@@ -145,7 +187,17 @@ export struct RoutePage {
 
         Scroll() {
           Column() {
-            if (this.routes.length === 0) {
+            if (this.isLoading) {
+              // 加载中占位，避免先闪「暂无路线」
+              Column() {
+                Text('加载中...')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+              }
+              .width('100%')
+              .padding({ top: 100 })
+              .justifyContent(FlexAlign.Center)
+            } else if (this.routes.length === 0) {
               Column() {
                 Text('🗺️')
                   .fontSize(48)
@@ -268,14 +320,23 @@ export struct RoutePage {
               this.pickStartTime();
             })
 
+            // 距离：数值 + 单位（默认 km，可选 m / 英里）
+            this.NumberWithUnit(
+              '距离', this.inputDistance, this.inputDistanceUnit,
+              ['km', 'm', '英里'],
+              (v: string) => { this.inputDistance = v; },
+              (u: string) => { this.inputDistanceUnit = u; }
+            )
+            // 用时：数值 + 单位（默认分钟，可选小时）
+            this.NumberWithUnit(
+              '用时', this.inputDuration, this.inputDurationUnit,
+              ['分钟', '小时'],
+              (v: string) => { this.inputDuration = v; },
+              (u: string) => { this.inputDurationUnit = u; }
+            )
+
             TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
               .onChange((v: string) => { this.inputWaypoints = v; })
-              .margin({ top: 10 })
-            TextInput({ placeholder: '距离（如 28 km）', text: this.inputDistance })
-              .onChange((v: string) => { this.inputDistance = v; })
-              .margin({ top: 10 })
-            TextInput({ placeholder: '时长（如 40 分钟）', text: this.inputDuration })
-              .onChange((v: string) => { this.inputDuration = v; })
               .margin({ top: 10 })
 
             Text('交通方式')

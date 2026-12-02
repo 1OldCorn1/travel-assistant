@@ -105,6 +105,21 @@ export class RouteDatabase {
     }
   }
 
+  // 安全读取字符串列：NULL 时返回空串，避免 getString(NULL) 抛错
+  private safeString(resultSet: relationalStore.ResultSet, column: string): string {
+    const idx: number = resultSet.getColumnIndex(column);
+    if (idx < 0) {
+      return '';
+    }
+    try {
+      const value: string = resultSet.getString(idx);
+      return value;
+    } catch (err) {
+      // 旧记录该列为 NULL 时 getString 可能抛错，捕获后返回空串兜底
+      return '';
+    }
+  }
+
   async queryAll(): Promise<RouteItem[]> {
     const list: RouteItem[] = [];
     if (this.store === null) {
@@ -114,21 +129,25 @@ export class RouteDatabase {
       const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
       predicates.orderByDesc('id');
       const resultSet = await this.store.query(predicates, COLUMNS);
-      while (resultSet.goToNextRow()) {
-        const item: RouteItem = {
-          id: resultSet.getLong(resultSet.getColumnIndex('id')),
-          title: resultSet.getString(resultSet.getColumnIndex('title')),
-          from: resultSet.getString(resultSet.getColumnIndex('from_place')),
-          to: resultSet.getString(resultSet.getColumnIndex('to_place')),
-          distance: resultSet.getString(resultSet.getColumnIndex('distance')),
-          duration: resultSet.getString(resultSet.getColumnIndex('duration')),
-          transport: resultSet.getString(resultSet.getColumnIndex('transport')),
-          startTime: resultSet.getString(resultSet.getColumnIndex('start_time')),
-          waypoints: resultSet.getString(resultSet.getColumnIndex('waypoints'))
-        };
-        list.push(item);
+      try {
+        while (resultSet.goToNextRow()) {
+          const item: RouteItem = {
+            id: resultSet.getLong(resultSet.getColumnIndex('id')),
+            title: this.safeString(resultSet, 'title'),
+            from: this.safeString(resultSet, 'from_place'),
+            to: this.safeString(resultSet, 'to_place'),
+            distance: this.safeString(resultSet, 'distance'),
+            duration: this.safeString(resultSet, 'duration'),
+            transport: this.safeString(resultSet, 'transport'),
+            startTime: this.safeString(resultSet, 'start_time'),
+            waypoints: this.safeString(resultSet, 'waypoints')
+          };
+          list.push(item);
+        }
+      } finally {
+        // 无论正常还是异常，都关闭结果集，避免泄漏
+        resultSet.close();
       }
-      resultSet.close();
     } catch (err) {
       const e = err as BusinessError;
       console.error(`[RouteDB] query failed, code=${e.code}, msg=${e.message}`);
@@ -144,20 +163,23 @@ export class RouteDatabase {
     predicates.equalTo('id', id);
     const resultSet = await this.store.query(predicates, COLUMNS);
     let item: RouteItem | null = null;
-    if (resultSet.goToNextRow()) {
-      item = {
-        id: resultSet.getLong(resultSet.getColumnIndex('id')),
-        title: resultSet.getString(resultSet.getColumnIndex('title')),
-        from: resultSet.getString(resultSet.getColumnIndex('from_place')),
-        to: resultSet.getString(resultSet.getColumnIndex('to_place')),
-        distance: resultSet.getString(resultSet.getColumnIndex('distance')),
-        duration: resultSet.getString(resultSet.getColumnIndex('duration')),
-        transport: resultSet.getString(resultSet.getColumnIndex('transport')),
-        startTime: resultSet.getString(resultSet.getColumnIndex('start_time')),
-        waypoints: resultSet.getString(resultSet.getColumnIndex('waypoints'))
-      };
+    try {
+      if (resultSet.goToNextRow()) {
+        item = {
+          id: resultSet.getLong(resultSet.getColumnIndex('id')),
+          title: this.safeString(resultSet, 'title'),
+          from: this.safeString(resultSet, 'from_place'),
+          to: this.safeString(resultSet, 'to_place'),
+          distance: this.safeString(resultSet, 'distance'),
+          duration: this.safeString(resultSet, 'duration'),
+          transport: this.safeString(resultSet, 'transport'),
+          startTime: this.safeString(resultSet, 'start_time'),
+          waypoints: this.safeString(resultSet, 'waypoints')
+        };
+      }
+    } finally {
+      resultSet.close();
     }
-    resultSet.close();
     return item;
   }
 
@@ -173,6 +195,43 @@ export class RouteDatabase {
       const e = err as BusinessError;
       console.error(`[RouteDB] delete failed, code=${e.code}, msg=${e.message}`);
       return -1;
+    }
+  }
+
+  // 打印整张表到 Log 窗口，方便调试
+  async dumpTable(): Promise<void> {
+    const list: RouteItem[] = await this.queryAll();
+    console.info('===== routes 表数据 =====');
+    if (list.length === 0) {
+      console.info('（空表，暂无数据）');
+    } else {
+      for (let i = 0; i < list.length; i++) {
+        const item: RouteItem = list[i];
+        console.info(
+          `第${i + 1}行 | id=${item.id} | 名称=${item.title} | ` +
+          `起点=${item.from} | 终点=${item.to} | ` +
+          `距离=${item.distance} | 时长=${item.duration} | 交通=${item.transport} | ` +
+          `出发=${item.startTime} | 途径=${item.waypoints}`
+        );
+      }
+    }
+    console.info(`===== 共 ${list.length} 行 =====`);
+
+    if (this.store !== null) {
+      try {
+        const sqlResult = await this.store.querySql(
+          'SELECT sql FROM sqlite_master WHERE type="table" AND name="routes"'
+        );
+        try {
+          while (sqlResult.goToNextRow()) {
+            console.info('建表语句: ' + sqlResult.getString(0));
+          }
+        } finally {
+          sqlResult.close();
+        }
+      } catch (err) {
+        // 查询建表语句失败不影响主流程
+      }
     }
   }
 }
