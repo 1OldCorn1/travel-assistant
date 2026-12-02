@@ -10,6 +10,8 @@ export interface RouteItem {
   distance: string;
   duration: string;
   transport: string;
+  startTime: string;   // 出发时间
+  waypoints: string;   // 途径地点，逗号分隔
 }
 
 export interface RouteInput {
@@ -19,6 +21,8 @@ export interface RouteInput {
   distance: string;
   duration: string;
   transport: string;
+  startTime: string;
+  waypoints: string;
 }
 
 const STORE_CONFIG: relationalStore.StoreConfig = {
@@ -35,11 +39,14 @@ const CREATE_TABLE_SQL: string = `CREATE TABLE IF NOT EXISTS routes (
   to_place TEXT NOT NULL,
   distance TEXT,
   duration TEXT,
-  transport TEXT
+  transport TEXT,
+  start_time TEXT,
+  waypoints TEXT
 )`;
 
 const COLUMNS: string[] = [
-  'id', 'title', 'from_place', 'to_place', 'distance', 'duration', 'transport'
+  'id', 'title', 'from_place', 'to_place',
+  'distance', 'duration', 'transport', 'start_time', 'waypoints'
 ];
 
 export class RouteDatabase {
@@ -57,6 +64,17 @@ export class RouteDatabase {
     try {
       this.store = await relationalStore.getRdbStore(context, STORE_CONFIG);
       await this.store.executeSql(CREATE_TABLE_SQL);
+      // 兼容旧表：列已存在时 ALTER 会报错，忽略即可
+      try {
+        await this.store.executeSql('ALTER TABLE routes ADD COLUMN start_time TEXT');
+      } catch (err) {
+        // 列已存在，忽略
+      }
+      try {
+        await this.store.executeSql('ALTER TABLE routes ADD COLUMN waypoints TEXT');
+      } catch (err) {
+        // 列已存在，忽略
+      }
     } catch (err) {
       const e = err as BusinessError;
       console.error(`[RouteDB] init failed, code=${e.code}, msg=${e.message}`);
@@ -73,7 +91,9 @@ export class RouteDatabase {
       'to_place': input.to,
       'distance': input.distance,
       'duration': input.duration,
-      'transport': input.transport
+      'transport': input.transport,
+      'start_time': input.startTime,
+      'waypoints': input.waypoints
     };
     try {
       const rowId: number = await this.store.insert(TABLE_NAME, bucket);
@@ -102,7 +122,9 @@ export class RouteDatabase {
           to: resultSet.getString(resultSet.getColumnIndex('to_place')),
           distance: resultSet.getString(resultSet.getColumnIndex('distance')),
           duration: resultSet.getString(resultSet.getColumnIndex('duration')),
-          transport: resultSet.getString(resultSet.getColumnIndex('transport'))
+          transport: resultSet.getString(resultSet.getColumnIndex('transport')),
+          startTime: resultSet.getString(resultSet.getColumnIndex('start_time')),
+          waypoints: resultSet.getString(resultSet.getColumnIndex('waypoints'))
         };
         list.push(item);
       }
@@ -112,6 +134,31 @@ export class RouteDatabase {
       console.error(`[RouteDB] query failed, code=${e.code}, msg=${e.message}`);
     }
     return list;
+  }
+
+  async queryById(id: number): Promise<RouteItem | null> {
+    if (this.store === null) {
+      return null;
+    }
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('id', id);
+    const resultSet = await this.store.query(predicates, COLUMNS);
+    let item: RouteItem | null = null;
+    if (resultSet.goToNextRow()) {
+      item = {
+        id: resultSet.getLong(resultSet.getColumnIndex('id')),
+        title: resultSet.getString(resultSet.getColumnIndex('title')),
+        from: resultSet.getString(resultSet.getColumnIndex('from_place')),
+        to: resultSet.getString(resultSet.getColumnIndex('to_place')),
+        distance: resultSet.getString(resultSet.getColumnIndex('distance')),
+        duration: resultSet.getString(resultSet.getColumnIndex('duration')),
+        transport: resultSet.getString(resultSet.getColumnIndex('transport')),
+        startTime: resultSet.getString(resultSet.getColumnIndex('start_time')),
+        waypoints: resultSet.getString(resultSet.getColumnIndex('waypoints'))
+      };
+    }
+    resultSet.close();
+    return item;
   }
 
   async deleteRoute(id: number): Promise<number> {

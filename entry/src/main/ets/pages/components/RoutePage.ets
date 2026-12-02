@@ -2,7 +2,7 @@ import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
 import { RouteDatabase, RouteItem } from '../../common/RouteDatabase';
 import { common } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
+import { promptAction, router } from '@kit.ArkUI';
 
 function transportIcon(transport: string): string {
   if (transport === '自驾') { return '🚗'; }
@@ -24,8 +24,6 @@ function transportColors(transport: string): string[] {
 export struct RoutePage {
   @State routes: RouteItem[] = [];
   @State showAdd: boolean = false;
-  @State showDetail: boolean = false;
-  @State current: RouteItem | null = null;
 
   @State inputTitle: string = '';
   @State inputFrom: string = '';
@@ -33,6 +31,8 @@ export struct RoutePage {
   @State inputDistance: string = '';
   @State inputDuration: string = '';
   @State inputTransport: string = '自驾';
+  @State inputStartTime: string = '';
+  @State inputWaypoints: string = '';
 
   private db: RouteDatabase = RouteDatabase.getInstance();
 
@@ -59,7 +59,9 @@ export struct RoutePage {
       to: this.inputTo.trim(),
       distance: this.inputDistance.trim(),
       duration: this.inputDuration.trim(),
-      transport: this.inputTransport
+      transport: this.inputTransport,
+      startTime: this.inputStartTime.trim(),
+      waypoints: this.inputWaypoints.trim()
     });
     if (rowId > 0) {
       promptAction.showToast({ message: '路线保存成功' });
@@ -69,6 +71,8 @@ export struct RoutePage {
       this.inputDistance = '';
       this.inputDuration = '';
       this.inputTransport = '自驾';
+      this.inputStartTime = '';
+      this.inputWaypoints = '';
       this.showAdd = false;
       await this.refresh();
     } else {
@@ -78,7 +82,6 @@ export struct RoutePage {
 
   build() {
     Stack() {
-      // ===== 主页面 =====
       Column() {
         CommonHeader({ title: '路线查看' })
 
@@ -160,8 +163,11 @@ export struct RoutePage {
                 .borderRadius(12)
                 .margin({ bottom: 12 })
                 .onClick(() => {
-                  this.current = item;
-                  this.showDetail = true;
+                  // 带参数跳转到详情页
+                  router.pushUrl({
+                    url: 'pages/RouteDetailPage',
+                    params: { route: item }
+                  });
                 })
               }, (item: RouteItem) => item.id.toString())
             }
@@ -180,7 +186,7 @@ export struct RoutePage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // ===== 新增路线弹窗 =====
+      // 新增路线弹窗
       if (this.showAdd) {
         Column() {
           Column() {
@@ -197,6 +203,12 @@ export struct RoutePage {
               .margin({ top: 10 })
             TextInput({ placeholder: '终点', text: this.inputTo })
               .onChange((v: string) => { this.inputTo = v; })
+              .margin({ top: 10 })
+            TextInput({ placeholder: '出发时间（如 09:00）', text: this.inputStartTime })
+              .onChange((v: string) => { this.inputStartTime = v; })
+              .margin({ top: 10 })
+            TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
+              .onChange((v: string) => { this.inputWaypoints = v; })
               .margin({ top: 10 })
             TextInput({ placeholder: '距离（如 28 km）', text: this.inputDistance })
               .onChange((v: string) => { this.inputDistance = v; })
@@ -240,59 +252,6 @@ export struct RoutePage {
             .margin({ top: 20 })
           }
           .width('88%')
-          .padding(20)
-          .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
-        }
-        .width('100%')
-        .height('100%')
-        .backgroundColor('#99000000')
-        .justifyContent(FlexAlign.Center)
-      }
-
-      // ===== 详情弹窗 =====
-      if (this.showDetail && this.current !== null) {
-        Column() {
-          Column() {
-            Text('路线详情')
-              .fontSize(AppStyle.TITLE_SIZE)
-              .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ bottom: 16 })
-
-            Text(this.current!.title)
-              .fontSize(20)
-              .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.theme_primary'))
-
-            Text('起点：' + this.current!.from)
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ top: 14 })
-            Text('终点：' + this.current!.to)
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ top: 8 })
-            Text('距离：' + this.current!.distance)
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ top: 8 })
-            Text('时长：' + this.current!.duration)
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ top: 8 })
-            Text('交通方式：' + this.current!.transport)
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ top: 8 })
-
-            Button('关闭')
-              .width('100%')
-              .margin({ top: 24 })
-              .backgroundColor($r('app.color.theme_primary'))
-              .onClick(() => { this.showDetail = false; })
-          }
-          .width('86%')
           .padding(20)
           .backgroundColor($r('app.color.bg_card'))
           .borderRadius(16)
