@@ -1,5 +1,7 @@
 import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
+import { PackingDatabase, PackingItem } from '../../common/PackingDatabase';
+import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 
 // 行李分类
@@ -18,30 +20,32 @@ const CATEGORIES: PackingCategory[] = [
   { key: 'other',  name: '其他', icon: '📦', color: '#F5F5F5' }
 ];
 
-// 一条行李项目
-interface PackingItem {
-  id: number;
-  name: string;
-  category: string;
-  count: number;
-  checked: boolean;
-  note: string;
-}
-
 @Component
 export struct PackingPage {
   @State items: PackingItem[] = [];
-  @State filter: string = 'all';             // 分类筛选：all 或分类 key
-  @State statusFilter: string = 'all';       // 【新增】状态筛选：all / pending / packed
+  @State filter: string = 'all';
+  @State statusFilter: string = 'all';
   @State showAdd: boolean = false;
+  @State isLoading: boolean = true;   // 【新增】避免首帧闪空
   @State inputName: string = '';
   @State inputCategory: string = 'doc';
   @State inputCount: string = '1';
   @State inputNote: string = '';
 
-  private nextId: number = 1;
+  private db: PackingDatabase = PackingDatabase.getInstance();
+  private nextId: number = 1;   // 兜底 id（正常用数据库返回的自增 id）
 
-  // 按分类筛选后的列表
+  async aboutToAppear(): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    await this.db.init(context);
+    await this.refresh();
+    this.isLoading = false;
+  }
+
+  async refresh(): Promise<void> {
+    this.items = await this.db.queryAll();
+  }
+
   private visibleItems(): PackingItem[] {
     if (this.filter === 'all') {
       return this.items;
@@ -55,7 +59,6 @@ export struct PackingPage {
     return list;
   }
 
-  // 【新增】待打包列表
   private pendingList(): PackingItem[] {
     const list: PackingItem[] = [];
     const visible: PackingItem[] = this.visibleItems();
@@ -67,7 +70,6 @@ export struct PackingPage {
     return list;
   }
 
-  // 【新增】已打包列表
   private packedList(): PackingItem[] {
     const list: PackingItem[] = [];
     const visible: PackingItem[] = this.visibleItems();
@@ -118,7 +120,8 @@ export struct PackingPage {
     this.showAdd = true;
   }
 
-  private addItem(): void {
+  // 【改】新增：先写数据库，成功后再更新内存列表
+  async addItem(): Promise<void> {
     if (this.inputName.trim() === '') {
       promptAction.showToast({ message: '请填写物品名称' });
       return;
@@ -135,7 +138,12 @@ export struct PackingPage {
       checked: false,
       note: this.inputNote.trim()
     };
-    this.nextId++;
+    const rowId: number = await this.db.addItem(item);
+    if (rowId < 0) {
+      promptAction.showToast({ message: '保存失败，请重试' });
+      return;
+    }
+    item.id = rowId;   // 用数据库生成的 id，保证和库里一致
     const next: PackingItem[] = this.items.slice();
     next.push(item);
     this.items = next;
@@ -143,17 +151,20 @@ export struct PackingPage {
     promptAction.showToast({ message: '已添加到清单' });
   }
 
-  private toggleCheck(id: number): void {
+  // 【改】勾选：同步写数据库
+  async toggleCheck(id: number): Promise<void> {
+    let newChecked: boolean = false;
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
       const it: PackingItem = this.items[i];
       if (it.id === id) {
+        newChecked = !it.checked;
         const changed: PackingItem = {
           id: it.id,
           name: it.name,
           category: it.category,
           count: it.count,
-          checked: !it.checked,
+          checked: newChecked,
           note: it.note
         };
         next.push(changed);
@@ -162,9 +173,12 @@ export struct PackingPage {
       }
     }
     this.items = next;
+    await this.db.updateChecked(id, newChecked);
   }
 
-  private removeItem(id: number): void {
+  // 【改】删除：同步删数据库
+  async removeItem(id: number): Promise<void> {
+    await this.db.deleteItem(id);
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
       if (this.items[i].id !== id) {
@@ -175,11 +189,9 @@ export struct PackingPage {
     promptAction.showToast({ message: '已删除' });
   }
 
-  // ===== 【新增】列表项 Builder：按 checked 显示不同配色和徽章 =====
   @Builder
   ItemBuilder(item: PackingItem) {
     Row() {
-      // 勾选圆圈
       Column() {
         if (item.checked) {
           Text('✓')
@@ -195,7 +207,6 @@ export struct PackingPage {
       .justifyContent(FlexAlign.Center)
       .onClick(() => { this.toggleCheck(item.id); })
 
-      // 内容
       Column() {
         Row() {
           Text(item.name)
@@ -215,7 +226,6 @@ export struct PackingPage {
 
           Blank()
 
-          // 状态徽章
           if (item.checked) {
             Text('已打包')
               .fontSize(10)
@@ -270,7 +280,6 @@ export struct PackingPage {
 
   build() {
     Stack() {
-      // ===== 主页面 =====
       Column() {
         CommonHeader({ title: '行李清单' })
 
@@ -386,7 +395,7 @@ export struct PackingPage {
             .scrollBar(BarState.Off)
             .margin({ bottom: 10 })
 
-            // ===== 【新增】状态筛选 =====
+            // ===== 状态筛选 =====
             Row({ space: 10 }) {
               Text('全部 ' + this.visibleItems().length)
                 .fontSize(12)
@@ -427,8 +436,17 @@ export struct PackingPage {
             .width('100%')
             .margin({ bottom: 16 })
 
-            // ===== 清单列表（按状态分组）=====
-            if (this.visibleItems().length === 0) {
+            // ===== 清单列表 =====
+            if (this.isLoading) {
+              Column() {
+                Text('加载中...')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+              }
+              .width('100%')
+              .padding({ top: 100 })
+              .justifyContent(FlexAlign.Center)
+            } else if (this.visibleItems().length === 0) {
               Column() {
                 Text('🧳')
                   .fontSize(48)
@@ -443,7 +461,6 @@ export struct PackingPage {
               .padding({ top: 80 })
               .justifyContent(FlexAlign.Center)
             } else {
-              // ---- 待打包分组 ----
               if (this.statusFilter === 'all' || this.statusFilter === 'pending') {
                 if (this.pendingList().length > 0) {
                   Row() {
@@ -465,7 +482,6 @@ export struct PackingPage {
                 }
               }
 
-              // ---- 已打包分组 ----
               if (this.statusFilter === 'all' || this.statusFilter === 'packed') {
                 if (this.packedList().length > 0) {
                   Row() {
@@ -487,7 +503,6 @@ export struct PackingPage {
                 }
               }
 
-              // 当前状态筛选下无结果
               if ((this.statusFilter === 'pending' && this.pendingList().length === 0)
                 || (this.statusFilter === 'packed' && this.packedList().length === 0)) {
                 Column() {
@@ -516,7 +531,7 @@ export struct PackingPage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // ===== 添加弹窗（不变）=====
+      // ===== 添加弹窗 =====
       if (this.showAdd) {
         Column() {
           Column() {
