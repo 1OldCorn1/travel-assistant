@@ -22,25 +22,26 @@ const CATEGORIES: PackingCategory[] = [
 interface PackingItem {
   id: number;
   name: string;
-  category: string;   // 对应 CATEGORIES 的 key
-  count: number;      // 数量
-  checked: boolean;   // 是否已打包
-  note: string;       // 备注
+  category: string;
+  count: number;
+  checked: boolean;
+  note: string;
 }
 
 @Component
 export struct PackingPage {
-  @State items: PackingItem[] = [];          // 所有行李项
-  @State filter: string = 'all';             // 当前筛选：all 或分类 key
-  @State showAdd: boolean = false;           // 添加弹窗开关
+  @State items: PackingItem[] = [];
+  @State filter: string = 'all';             // 分类筛选：all 或分类 key
+  @State statusFilter: string = 'all';       // 【新增】状态筛选：all / pending / packed
+  @State showAdd: boolean = false;
   @State inputName: string = '';
   @State inputCategory: string = 'doc';
   @State inputCount: string = '1';
   @State inputNote: string = '';
 
-  private nextId: number = 1;   // 自增 id
+  private nextId: number = 1;
 
-  // 按筛选条件返回要显示的列表
+  // 按分类筛选后的列表
   private visibleItems(): PackingItem[] {
     if (this.filter === 'all') {
       return this.items;
@@ -49,6 +50,30 @@ export struct PackingPage {
     for (let i = 0; i < this.items.length; i++) {
       if (this.items[i].category === this.filter) {
         list.push(this.items[i]);
+      }
+    }
+    return list;
+  }
+
+  // 【新增】待打包列表
+  private pendingList(): PackingItem[] {
+    const list: PackingItem[] = [];
+    const visible: PackingItem[] = this.visibleItems();
+    for (let i = 0; i < visible.length; i++) {
+      if (!visible[i].checked) {
+        list.push(visible[i]);
+      }
+    }
+    return list;
+  }
+
+  // 【新增】已打包列表
+  private packedList(): PackingItem[] {
+    const list: PackingItem[] = [];
+    const visible: PackingItem[] = this.visibleItems();
+    for (let i = 0; i < visible.length; i++) {
+      if (visible[i].checked) {
+        list.push(visible[i]);
       }
     }
     return list;
@@ -76,17 +101,15 @@ export struct PackingPage {
     return (this.checkedCount() / total) * 100;
   }
 
-  // 根据 key 查分类信息
   private categoryOf(key: string): PackingCategory {
     for (let i = 0; i < CATEGORIES.length; i++) {
       if (CATEGORIES[i].key === key) {
         return CATEGORIES[i];
       }
     }
-    return CATEGORIES[CATEGORIES.length - 1];   // 兜底返回"其他"
+    return CATEGORIES[CATEGORIES.length - 1];
   }
 
-  // 打开添加弹窗（每次都重置表单）
   private openAdd(): void {
     this.inputName = '';
     this.inputCategory = this.filter === 'all' ? 'doc' : this.filter;
@@ -95,7 +118,6 @@ export struct PackingPage {
     this.showAdd = true;
   }
 
-  // 添加行李项
   private addItem(): void {
     if (this.inputName.trim() === '') {
       promptAction.showToast({ message: '请填写物品名称' });
@@ -121,13 +143,11 @@ export struct PackingPage {
     promptAction.showToast({ message: '已添加到清单' });
   }
 
-  // 勾选 / 取消勾选
   private toggleCheck(id: number): void {
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
       const it: PackingItem = this.items[i];
       if (it.id === id) {
-        // 重建对象，确保 @State 察觉变化
         const changed: PackingItem = {
           id: it.id,
           name: it.name,
@@ -144,7 +164,6 @@ export struct PackingPage {
     this.items = next;
   }
 
-  // 删除
   private removeItem(id: number): void {
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
@@ -154,6 +173,99 @@ export struct PackingPage {
     }
     this.items = next;
     promptAction.showToast({ message: '已删除' });
+  }
+
+  // ===== 【新增】列表项 Builder：按 checked 显示不同配色和徽章 =====
+  @Builder
+  ItemBuilder(item: PackingItem) {
+    Row() {
+      // 勾选圆圈
+      Column() {
+        if (item.checked) {
+          Text('✓')
+            .fontSize(14)
+            .fontColor(Color.White)
+        }
+      }
+      .width(24)
+      .height(24)
+      .borderRadius(12)
+      .backgroundColor(item.checked ? '#43A047' : Color.Transparent)
+      .border({ width: 1, color: item.checked ? '#43A047' : $r('app.color.text_secondary') })
+      .justifyContent(FlexAlign.Center)
+      .onClick(() => { this.toggleCheck(item.id); })
+
+      // 内容
+      Column() {
+        Row() {
+          Text(item.name)
+            .fontSize(AppStyle.BODY_SIZE)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(item.checked
+              ? $r('app.color.text_secondary')
+              : $r('app.color.text_primary'))
+            .decoration({
+              type: item.checked
+                ? TextDecorationType.LineThrough
+                : TextDecorationType.None
+            })
+          Text(' ×' + item.count.toString())
+            .fontSize(AppStyle.SUB_SIZE)
+            .fontColor($r('app.color.text_secondary'))
+
+          Blank()
+
+          // 状态徽章
+          if (item.checked) {
+            Text('已打包')
+              .fontSize(10)
+              .fontColor('#2E7D32')
+              .backgroundColor('#C8E6C9')
+              .borderRadius(8)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          } else {
+            Text('待打包')
+              .fontSize(10)
+              .fontColor('#E65100')
+              .backgroundColor('#FFE0B2')
+              .borderRadius(8)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+          }
+        }
+        .width('100%')
+
+        Row() {
+          Text(this.categoryOf(item.category).icon + ' '
+            + this.categoryOf(item.category).name)
+            .fontSize(12)
+            .fontColor($r('app.color.text_secondary'))
+          if (item.note !== '') {
+            Text('  · ' + item.note)
+              .fontSize(12)
+              .fontColor($r('app.color.text_secondary'))
+          }
+        }
+        .margin({ top: 4 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .padding({ left: 12 })
+
+      Text('✕')
+        .fontSize(16)
+        .fontColor($r('app.color.text_secondary'))
+        .padding(6)
+        .onClick(() => { this.removeItem(item.id); })
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(item.checked ? '#F1F8E9' : $r('app.color.bg_card'))
+    .borderRadius(12)
+    .border({
+      width: 1,
+      color: item.checked ? '#C8E6C9' : $r('app.color.divider')
+    })
+    .margin({ bottom: 10 })
   }
 
   build() {
@@ -242,7 +354,6 @@ export struct PackingPage {
             // ===== 分类筛选 =====
             Scroll() {
               Row({ space: 8 }) {
-                // 全部
                 Text('全部')
                   .fontSize(13)
                   .fontColor(this.filter === 'all'
@@ -273,9 +384,50 @@ export struct PackingPage {
             .width('100%')
             .scrollable(ScrollDirection.Horizontal)
             .scrollBar(BarState.Off)
+            .margin({ bottom: 10 })
+
+            // ===== 【新增】状态筛选 =====
+            Row({ space: 10 }) {
+              Text('全部 ' + this.visibleItems().length)
+                .fontSize(12)
+                .fontColor(this.statusFilter === 'all'
+                  ? Color.White
+                  : $r('app.color.text_secondary'))
+                .backgroundColor(this.statusFilter === 'all'
+                  ? '#546E7A'
+                  : $r('app.color.bg_card'))
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .borderRadius(12)
+                .onClick(() => { this.statusFilter = 'all'; })
+
+              Text('⏳ 待打包 ' + this.pendingList().length)
+                .fontSize(12)
+                .fontColor(this.statusFilter === 'pending'
+                  ? Color.White
+                  : '#E65100')
+                .backgroundColor(this.statusFilter === 'pending'
+                  ? '#EF6C00'
+                  : '#FFF3E0')
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .borderRadius(12)
+                .onClick(() => { this.statusFilter = 'pending'; })
+
+              Text('✅ 已打包 ' + this.packedList().length)
+                .fontSize(12)
+                .fontColor(this.statusFilter === 'packed'
+                  ? Color.White
+                  : '#2E7D32')
+                .backgroundColor(this.statusFilter === 'packed'
+                  ? '#2E7D32'
+                  : '#E8F5E9')
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .borderRadius(12)
+                .onClick(() => { this.statusFilter = 'packed'; })
+            }
+            .width('100%')
             .margin({ bottom: 16 })
 
-            // ===== 清单列表 =====
+            // ===== 清单列表（按状态分组）=====
             if (this.visibleItems().length === 0) {
               Column() {
                 Text('🧳')
@@ -291,75 +443,62 @@ export struct PackingPage {
               .padding({ top: 80 })
               .justifyContent(FlexAlign.Center)
             } else {
-              ForEach(this.visibleItems(), (item: PackingItem) => {
-                Row() {
-                  // 勾选圆圈
-                  Column() {
-                    if (item.checked) {
-                      Text('✓')
-                        .fontSize(14)
-                        .fontColor(Color.White)
-                    }
+              // ---- 待打包分组 ----
+              if (this.statusFilter === 'all' || this.statusFilter === 'pending') {
+                if (this.pendingList().length > 0) {
+                  Row() {
+                    Text('⏳ 待打包')
+                      .fontSize(15)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor('#E65100')
+                    Text(this.pendingList().length.toString() + ' 件')
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ left: 8 })
                   }
-                  .width(24)
-                  .height(24)
-                  .borderRadius(12)
-                  .backgroundColor(item.checked
-                    ? $r('app.color.theme_primary')
-                    : Color.Transparent)
-                  .border({ width: 1, color: item.checked
-                    ? $r('app.color.theme_primary')
-                    : $r('app.color.text_secondary') })
-                  .justifyContent(FlexAlign.Center)
-                  .onClick(() => { this.toggleCheck(item.id); })
+                  .width('100%')
+                  .margin({ top: 4, bottom: 8 })
 
-                  // 内容
-                  Column() {
-                    Row() {
-                      Text(item.name)
-                        .fontSize(AppStyle.BODY_SIZE)
-                        .fontWeight(FontWeight.Bold)
-                        .fontColor($r('app.color.text_primary'))
-                        .decoration({
-                          type: item.checked
-                            ? TextDecorationType.LineThrough
-                            : TextDecorationType.None
-                        })
-                      Text(' ×' + item.count.toString())
-                        .fontSize(AppStyle.SUB_SIZE)
-                        .fontColor($r('app.color.text_secondary'))
-                    }
+                  ForEach(this.pendingList(), (item: PackingItem) => {
+                    this.ItemBuilder(item)
+                  }, (item: PackingItem) => item.id.toString())
+                }
+              }
 
-                    Row() {
-                      Text(this.categoryOf(item.category).icon + ' '
-                        + this.categoryOf(item.category).name)
-                        .fontSize(12)
-                        .fontColor($r('app.color.text_secondary'))
-                      if (item.note !== '') {
-                        Text('  · ' + item.note)
-                          .fontSize(12)
-                          .fontColor($r('app.color.text_secondary'))
-                      }
-                    }
-                    .margin({ top: 4 })
+              // ---- 已打包分组 ----
+              if (this.statusFilter === 'all' || this.statusFilter === 'packed') {
+                if (this.packedList().length > 0) {
+                  Row() {
+                    Text('✅ 已打包')
+                      .fontSize(15)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor('#2E7D32')
+                    Text(this.packedList().length.toString() + ' 件')
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ left: 8 })
                   }
-                  .alignItems(HorizontalAlign.Start)
-                  .layoutWeight(1)
-                  .padding({ left: 12 })
+                  .width('100%')
+                  .margin({ top: 16, bottom: 8 })
 
-                  // 删除
-                  Text('✕')
-                    .fontSize(16)
+                  ForEach(this.packedList(), (item: PackingItem) => {
+                    this.ItemBuilder(item)
+                  }, (item: PackingItem) => item.id.toString())
+                }
+              }
+
+              // 当前状态筛选下无结果
+              if ((this.statusFilter === 'pending' && this.pendingList().length === 0)
+                || (this.statusFilter === 'packed' && this.packedList().length === 0)) {
+                Column() {
+                  Text('这里还没有物品')
+                    .fontSize(AppStyle.SUB_SIZE)
                     .fontColor($r('app.color.text_secondary'))
-                    .padding(6)
-                    .onClick(() => { this.removeItem(item.id); })
                 }
                 .width('100%')
-                .padding(14)
-                .backgroundColor($r('app.color.bg_card'))
-                .borderRadius(12)
-                .margin({ bottom: 10 })
-              }, (item: PackingItem) => item.id.toString())
+                .padding({ top: 40 })
+                .justifyContent(FlexAlign.Center)
+              }
             }
           }
           .width('100%')
@@ -377,7 +516,7 @@ export struct PackingPage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // ===== 添加弹窗 =====
+      // ===== 添加弹窗（不变）=====
       if (this.showAdd) {
         Column() {
           Column() {
