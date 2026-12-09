@@ -187,7 +187,7 @@ export struct BudgetPage {
                 .fontSize(AppStyle.SUB_SIZE)
                 .fontColor('#E8F0FF')
               TextInput({ placeholder: '输入总预算', text: this.totalBudget })
-                .type(InputType.Decimal)   // 【改】允许小数
+                .type(InputType.Normal)   // 全键盘 + normalizeMoney 过滤，支持小数
                 .fontColor(Color.White)
                 .placeholderColor('#BBDDFF')
                 .backgroundColor('#ffffff22')
@@ -367,7 +367,7 @@ export struct BudgetPage {
                 .fontColor($r('app.color.text_secondary'))
 
               TextInput({ placeholder: '0.00', text: this.amounts[index] })
-                .type(InputType.Decimal)   // 【改】允许小数
+                .type(InputType.Normal)   // 全键盘 + normalizeMoney 过滤，支持小数
                 .fontSize(AppStyle.BODY_SIZE)
                 .backgroundColor($r('app.color.bg_page'))
                 .borderRadius(8)
