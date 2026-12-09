@@ -1,12 +1,13 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#FFFFFF" },
+    { "name": "start_window_background", "value": "#F5F9FF" },
     { "name": "theme_primary", "value": "#0A59F7" },
     { "name": "theme_primary_light", "value": "#E8F0FF" },
-    { "name": "text_primary", "value": "#182431" },
-    { "name": "text_secondary", "value": "#909090" },
-    { "name": "bg_page", "value": "#F7F8FA" },
+    { "name": "text_primary", "value": "#16243A" },
+    { "name": "text_secondary", "value": "#6B7C99" },
+    { "name": "bg_page", "value": "#F5F9FF" },
     { "name": "bg_card", "value": "#FFFFFF" },
-    { "name": "divider", "value": "#E5E8ED" }
+    { "name": "divider", "value": "#DCE8F7" },
+    { "name": "mask", "value": "#990F1E33" }
   ]
 }

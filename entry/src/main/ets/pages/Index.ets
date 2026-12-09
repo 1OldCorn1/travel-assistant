@@ -47,7 +47,9 @@ struct Index {
     })
     .width('100%')
     .height('100%')
-    .animationDuration(0)
+    // 【改】原来是 animationDuration(0)，现在打开切换动画
+    .animationDuration(AppStyle.DURATION_NORMAL)
+    .animationMode(AnimationMode.CONTENT_FIRST)
   }
 
   @Builder
@@ -62,7 +64,9 @@ struct Index {
         .fontColor(this.currentTabIndex === index
           ? $r('app.color.theme_primary')
           : $r('app.color.text_secondary'))
-        .margin({ top: 2 })
+        // 【新增】选中变蓝有 180ms 渐变，不再硬跳
+        .animation({ duration: AppStyle.DURATION_FAST, curve: Curve.EaseOut })
+        .margin({ top: AppStyle.SPACE_XS })
     }
     .width('100%')
     .height(AppStyle.TAB_HEIGHT)

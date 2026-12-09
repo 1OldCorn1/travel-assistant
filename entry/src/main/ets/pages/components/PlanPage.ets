@@ -184,7 +184,7 @@ export struct PlanPage {
           Button('＋ 新增计划')
             .fontSize(15)
             .backgroundColor($r('app.color.theme_primary'))
-            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .padding({ left: AppStyle.SPACE_LG, right: AppStyle.SPACE_LG, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
             .onClick(() => {
               this.openAdd();
             })
@@ -193,8 +193,8 @@ export struct PlanPage {
         .justifyContent(FlexAlign.End)
         .padding({
           right: AppStyle.PAGE_PADDING,
-          top: 12,
-          bottom: 8
+          top: AppStyle.SPACE_MD,
+          bottom: AppStyle.SPACE_SM
         })
 
         Scroll() {
@@ -215,7 +215,7 @@ export struct PlanPage {
                 Text('暂无计划，点击上方「新增计划」开始安排')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 12 })
+                  .margin({ top: AppStyle.SPACE_MD })
               }
               .width('100%')
               .padding({ top: 100 })
@@ -229,7 +229,7 @@ export struct PlanPage {
                   }
                   .width(46)
                   .height(46)
-                  .borderRadius(23)
+                  .borderRadius(AppStyle.RADIUS_PILL)
                   .backgroundColor($r('app.color.theme_primary_light'))
                   .justifyContent(FlexAlign.Center)
 
@@ -241,42 +241,47 @@ export struct PlanPage {
                     Text('📍 ' + item.destination)
                       .fontSize(AppStyle.SUB_SIZE)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ top: 4 })
+                      .margin({ top: AppStyle.SPACE_XS })
                     Text(item.startDate + ' ~ ' + item.endDate)
                       .fontSize(12)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ top: 4 })
+                      .margin({ top: AppStyle.SPACE_XS })
                     Text('共 ' + item.days.length + ' 天安排')
                       .fontSize(12)
                       .fontColor($r('app.color.theme_primary'))
-                      .margin({ top: 4 })
+                      .margin({ top: AppStyle.SPACE_XS })
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
-                  .padding({ left: 12 })
+                  .padding({ left: AppStyle.SPACE_MD })
 
                   Column() {
                     Text('✎')
                       .fontSize(18)
                       .fontColor($r('app.color.theme_primary'))
-                      .padding(6)
+                      .padding(AppStyle.SPACE_SM)
                       .onClick(() => {
                         this.openEdit(item);
                       })
                     Text('✕')
                       .fontSize(18)
                       .fontColor($r('app.color.text_secondary'))
-                      .padding(6)
+                      .padding(AppStyle.SPACE_SM)
                       .onClick(() => {
                         this.askDelete(item.id);   // 【改】先确认
                       })
                   }
                 }
                 .width('100%')
-                .padding(14)
+                .padding(AppStyle.CARD_PADDING)
                 .backgroundColor($r('app.color.bg_card'))
-                .borderRadius(12)
-                .margin({ bottom: 12 })
+                .borderRadius(AppStyle.RADIUS_MD)
+                .transition(
+                  TransitionEffect.OPACITY
+                    .combine(TransitionEffect.translate({ y: 10 }))
+                    .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+                )
+                .margin({ bottom: AppStyle.SPACE_MD })
                 .onClick(() => {
                   this.openEdit(item);
                 })
@@ -287,7 +292,7 @@ export struct PlanPage {
           .padding({
             left: AppStyle.PAGE_PADDING,
             right: AppStyle.PAGE_PADDING,
-            bottom: 24
+            bottom: AppStyle.SPACE_XXL
           })
         }
         .width('100%')
@@ -307,13 +312,13 @@ export struct PlanPage {
                   .fontSize(AppStyle.TITLE_SIZE)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.text_primary'))
-                  .margin({ bottom: 16 })
+                  .margin({ bottom: AppStyle.SPACE_LG })
 
                 TextInput({ placeholder: '计划名称', text: this.inputTitle })
                   .onChange((v: string) => { this.inputTitle = v; })
                 TextInput({ placeholder: '目的地', text: this.inputDestination })
                   .onChange((v: string) => { this.inputDestination = v; })
-                  .margin({ top: 10 })
+                  .margin({ top: AppStyle.SPACE_MD })
 
                 Row() {
                   Text('出发日期')
@@ -326,13 +331,13 @@ export struct PlanPage {
                   Text('▾')
                     .fontSize(14)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ left: 6 })
+                    .margin({ left: AppStyle.SPACE_SM })
                 }
                 .width('100%')
-                .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-                .margin({ top: 10 })
+                .padding(AppStyle.SPACE_MD)
+                .margin({ top: AppStyle.SPACE_MD })
                 .backgroundColor($r('app.color.bg_page'))
-                .borderRadius(8)
+                .borderRadius(AppStyle.RADIUS_SM)
                 .onClick(() => { this.pickDate(true); })
 
                 Row() {
@@ -346,19 +351,19 @@ export struct PlanPage {
                   Text('▾')
                     .fontSize(14)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ left: 6 })
+                    .margin({ left: AppStyle.SPACE_SM })
                 }
                 .width('100%')
-                .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-                .margin({ top: 8 })
+                .padding(AppStyle.SPACE_MD)
+                .margin({ top: AppStyle.SPACE_SM })
                 .backgroundColor($r('app.color.bg_page'))
-                .borderRadius(8)
+                .borderRadius(AppStyle.RADIUS_SM)
                 .onClick(() => { this.pickDate(false); })
 
                 Text('每日安排')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 14, bottom: 6 })
+                  .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
 
                 ForEach(this.inputDays, (day: DayPlan, index: number) => {
                   Row() {
@@ -369,16 +374,16 @@ export struct PlanPage {
                     TextInput({ placeholder: '当天安排', text: day.content })
                       .layoutWeight(1)
                       .fontSize(13)
-                      .margin({ left: 8 })
+                      .margin({ left: AppStyle.SPACE_SM })
                       .onChange((v: string) => { this.updateDayContent(index, v); })
                     Text('✕')
                       .fontSize(16)
                       .fontColor($r('app.color.text_secondary'))
-                      .padding(6)
+                      .padding(AppStyle.SPACE_SM)
                       .onClick(() => { this.removeDay(index); })
                   }
                   .width('100%')
-                  .margin({ bottom: 8 })
+                  .margin({ bottom: AppStyle.SPACE_SM })
                 }, (day: DayPlan, index: number) => index.toString())
 
                 Button('＋ 添加一天')
@@ -386,13 +391,13 @@ export struct PlanPage {
                   .backgroundColor($r('app.color.theme_primary_light'))
                   .fontColor($r('app.color.theme_primary'))
                   .width('100%')
-                  .margin({ top: 4 })
+                  .margin({ top: AppStyle.SPACE_XS })
                   .onClick(() => { this.addDay(); })
 
                 TextInput({ placeholder: '备注（可选）', text: this.inputNote })
-                  .margin({ top: 14 })
+                  .margin({ top: AppStyle.SPACE_LG })
 
-                Row({ space: 12 }) {
+                Row({ space: AppStyle.SPACE_MD }) {
                   Button('取消')
                     .layoutWeight(1)
                     .backgroundColor($r('app.color.text_secondary'))
@@ -403,7 +408,7 @@ export struct PlanPage {
                     .onClick(() => { this.save(); })
                 }
                 .width('100%')
-                .margin({ top: 20 })
+                .margin({ top: AppStyle.SPACE_XL })
               }
               .width('100%')
             }
@@ -411,13 +416,19 @@ export struct PlanPage {
           }
           .width('90%')
           .constraintSize({ maxHeight: '85%' })
-          .padding(20)
+          .padding(AppStyle.DIALOG_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
         .justifyContent(FlexAlign.Center)
       }
 
@@ -432,8 +443,8 @@ export struct PlanPage {
             Text('确定要删除这条计划吗？删除后无法恢复。')
               .fontSize(AppStyle.BODY_SIZE)
               .fontColor($r('app.color.text_secondary'))
-              .margin({ top: 12 })
-            Row({ space: 12 }) {
+              .margin({ top: AppStyle.SPACE_MD })
+            Row({ space: AppStyle.SPACE_MD }) {
               Button('取消')
                 .layoutWeight(1)
                 .backgroundColor($r('app.color.text_secondary'))
@@ -444,16 +455,22 @@ export struct PlanPage {
                 .onClick(() => { this.doDelete(this.pendingDeleteId); })
             }
             .width('100%')
-            .margin({ top: 20 })
+            .margin({ top: AppStyle.SPACE_XL })
           }
           .width('80%')
-          .padding(20)
+          .padding(AppStyle.DIALOG_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
         .justifyContent(FlexAlign.Center)
       }
     }

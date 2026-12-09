@@ -168,7 +168,7 @@ export struct RoutePage {
         .width(90)
     }
     .width('100%')
-    .margin({ top: 10 })
+    .margin({ top: AppStyle.SPACE_MD })
   }
 
   private buildOptions(units: string[]): SelectOption[] {
@@ -185,15 +185,15 @@ export struct RoutePage {
           Button('＋ 新增路线')
             .fontSize(15)
             .backgroundColor($r('app.color.theme_primary'))
-            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+            .padding({ left: AppStyle.SPACE_LG, right: AppStyle.SPACE_LG, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
             .onClick(() => { this.showAdd = true; })
         }
         .width('100%')
         .justifyContent(FlexAlign.End)
         .padding({
           right: AppStyle.PAGE_PADDING,
-          top: 12,
-          bottom: 8
+          top: AppStyle.SPACE_MD,
+          bottom: AppStyle.SPACE_SM
         })
 
         Scroll() {
@@ -214,7 +214,7 @@ export struct RoutePage {
                 Text('暂无路线，点击上方「新增路线」开始规划')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 12 })
+                  .margin({ top: AppStyle.SPACE_MD })
               }
               .width('100%')
               .padding({ top: 100 })
@@ -228,7 +228,7 @@ export struct RoutePage {
                   }
                   .width(46)
                   .height(46)
-                  .borderRadius(23)
+                  .borderRadius(AppStyle.RADIUS_PILL)
                   .linearGradient({
                     angle: 135,
                     colors: [
@@ -247,15 +247,15 @@ export struct RoutePage {
                     Text(item.from + ' → ' + item.to)
                       .fontSize(AppStyle.SUB_SIZE)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ top: 4 })
+                      .margin({ top: AppStyle.SPACE_XS })
                     Text(item.distance + ' · ' + item.duration + ' · ' + item.transport)
                       .fontSize(12)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ top: 4 })
+                      .margin({ top: AppStyle.SPACE_XS })
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
-                  .padding({ left: 12 })
+                  .padding({ left: AppStyle.SPACE_MD })
                   .onClick(() => {
                     router.pushUrl({
                       url: 'pages/RouteDetailPage',
@@ -268,7 +268,7 @@ export struct RoutePage {
                     Text('✕')
                       .fontSize(18)
                       .fontColor($r('app.color.text_secondary'))
-                      .padding(6)
+                      .padding(AppStyle.SPACE_SM)
                       .onClick(() => {
                         this.askDelete(item.id);
                       })
@@ -276,10 +276,15 @@ export struct RoutePage {
                   .justifyContent(FlexAlign.Center)
                 }
                 .width('100%')
-                .padding(14)
+                .padding(AppStyle.CARD_PADDING)
                 .backgroundColor($r('app.color.bg_card'))
-                .borderRadius(12)
-                .margin({ bottom: 12 })
+                .borderRadius(AppStyle.RADIUS_MD)
+                .transition(
+                  TransitionEffect.OPACITY
+                    .combine(TransitionEffect.translate({ y: 10 }))
+                    .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+                )
+                .margin({ bottom: AppStyle.SPACE_MD })
               }, (item: RouteItem) => item.id.toString())
             }
           }
@@ -287,7 +292,7 @@ export struct RoutePage {
           .padding({
             left: AppStyle.PAGE_PADDING,
             right: AppStyle.PAGE_PADDING,
-            bottom: 24
+            bottom: AppStyle.SPACE_XXL
           })
         }
         .width('100%')
@@ -305,16 +310,16 @@ export struct RoutePage {
               .fontSize(AppStyle.TITLE_SIZE)
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
-              .margin({ bottom: 16 })
+              .margin({ bottom: AppStyle.SPACE_LG })
 
             TextInput({ placeholder: '路线名称', text: this.inputTitle })
               .onChange((v: string) => { this.inputTitle = v; })
             TextInput({ placeholder: '起点', text: this.inputFrom })
               .onChange((v: string) => { this.inputFrom = v; })
-              .margin({ top: 10 })
+              .margin({ top: AppStyle.SPACE_MD })
             TextInput({ placeholder: '终点', text: this.inputTo })
               .onChange((v: string) => { this.inputTo = v; })
-              .margin({ top: 10 })
+              .margin({ top: AppStyle.SPACE_MD })
 
             Row() {
               Text('出发时间')
@@ -327,13 +332,13 @@ export struct RoutePage {
               Text('▾')
                 .fontSize(14)
                 .fontColor($r('app.color.text_secondary'))
-                .margin({ left: 6 })
+                .margin({ left: AppStyle.SPACE_SM })
             }
             .width('100%')
-            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-            .margin({ top: 10 })
+            .padding(AppStyle.SPACE_MD)
+            .margin({ top: AppStyle.SPACE_MD })
             .backgroundColor($r('app.color.bg_page'))
-            .borderRadius(8)
+            .borderRadius(AppStyle.RADIUS_SM)
             .onClick(() => { this.pickStartTime(); })
 
             this.NumberWithUnit(
@@ -351,14 +356,14 @@ export struct RoutePage {
 
             TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
               .onChange((v: string) => { this.inputWaypoints = v; })
-              .margin({ top: 10 })
+              .margin({ top: AppStyle.SPACE_MD })
 
             Text('交通方式')
               .fontSize(AppStyle.SUB_SIZE)
               .fontColor($r('app.color.text_secondary'))
-              .margin({ top: 14, bottom: 6 })
+              .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
 
-            Row({ space: 10 }) {
+            Row({ space: AppStyle.SPACE_MD }) {
               ForEach(['自驾', '打车', '步行', '骑行'], (t: string) => {
                 Text(t)
                   .fontSize(13)
@@ -368,13 +373,13 @@ export struct RoutePage {
                   .backgroundColor(this.inputTransport === t
                     ? $r('app.color.theme_primary_light')
                     : $r('app.color.bg_page'))
-                  .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                  .borderRadius(12)
+                  .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                  .borderRadius(AppStyle.RADIUS_PILL)
                   .onClick(() => { this.inputTransport = t; })
               })
             }
 
-            Row({ space: 12 }) {
+            Row({ space: AppStyle.SPACE_MD }) {
               Button('取消')
                 .layoutWeight(1)
                 .backgroundColor($r('app.color.text_secondary'))
@@ -385,16 +390,22 @@ export struct RoutePage {
                 .onClick(() => { this.save(); })
             }
             .width('100%')
-            .margin({ top: 20 })
+            .margin({ top: AppStyle.SPACE_XL })
           }
           .width('88%')
-          .padding(20)
+          .padding(AppStyle.DIALOG_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
         .justifyContent(FlexAlign.Center)
       }
 
@@ -409,8 +420,8 @@ export struct RoutePage {
             Text('确定要删除这条路线吗？删除后无法恢复。')
               .fontSize(AppStyle.BODY_SIZE)
               .fontColor($r('app.color.text_secondary'))
-              .margin({ top: 12 })
-            Row({ space: 12 }) {
+              .margin({ top: AppStyle.SPACE_MD })
+            Row({ space: AppStyle.SPACE_MD }) {
               Button('取消')
                 .layoutWeight(1)
                 .backgroundColor($r('app.color.text_secondary'))
@@ -421,16 +432,22 @@ export struct RoutePage {
                 .onClick(() => { this.doDelete(this.pendingDeleteId); })
             }
             .width('100%')
-            .margin({ top: 20 })
+            .margin({ top: AppStyle.SPACE_XL })
           }
           .width('80%')
-          .padding(20)
+          .padding(AppStyle.DIALOG_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
         .justifyContent(FlexAlign.Center)
       }
     }

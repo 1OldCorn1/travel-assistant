@@ -201,7 +201,7 @@ export struct PackingPage {
       }
       .width(24)
       .height(24)
-      .borderRadius(12)
+      .borderRadius(AppStyle.RADIUS_PILL)
       .backgroundColor(item.checked ? '#43A047' : Color.Transparent)
       .border({ width: 1, color: item.checked ? '#43A047' : $r('app.color.text_secondary') })
       .justifyContent(FlexAlign.Center)
@@ -231,15 +231,15 @@ export struct PackingPage {
               .fontSize(10)
               .fontColor('#2E7D32')
               .backgroundColor('#C8E6C9')
-              .borderRadius(8)
-              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .borderRadius(AppStyle.RADIUS_SM)
+              .padding({ left: AppStyle.SPACE_SM, right: AppStyle.SPACE_SM, top: AppStyle.SPACE_XS, bottom: AppStyle.SPACE_XS })
           } else {
             Text('待打包')
               .fontSize(10)
               .fontColor('#E65100')
               .backgroundColor('#FFE0B2')
-              .borderRadius(8)
-              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .borderRadius(AppStyle.RADIUS_SM)
+              .padding({ left: AppStyle.SPACE_SM, right: AppStyle.SPACE_SM, top: AppStyle.SPACE_XS, bottom: AppStyle.SPACE_XS })
           }
         }
         .width('100%')
@@ -255,27 +255,32 @@ export struct PackingPage {
               .fontColor($r('app.color.text_secondary'))
           }
         }
-        .margin({ top: 4 })
+        .margin({ top: AppStyle.SPACE_XS })
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .padding({ left: 12 })
+      .padding({ left: AppStyle.SPACE_MD })
 
       Text('✕')
         .fontSize(16)
         .fontColor($r('app.color.text_secondary'))
-        .padding(6)
+        .padding(AppStyle.SPACE_SM)
         .onClick(() => { this.removeItem(item.id); })
     }
     .width('100%')
-    .padding(14)
-    .backgroundColor(item.checked ? '#F1F8E9' : $r('app.color.bg_card'))
-    .borderRadius(12)
+    .padding(AppStyle.CARD_PADDING)
+    .backgroundColor(item.checked ? $r('app.color.theme_primary_light') : $r('app.color.bg_card'))
+    .borderRadius(AppStyle.RADIUS_MD)
+    .transition(
+      TransitionEffect.OPACITY
+        .combine(TransitionEffect.translate({ y: 10 }))
+        .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+    )
     .border({
       width: 1,
-      color: item.checked ? '#C8E6C9' : $r('app.color.divider')
+      color: $r('app.color.divider')
     })
-    .margin({ bottom: 10 })
+    .margin({ bottom: AppStyle.SPACE_MD })
   }
 
   build() {
@@ -296,7 +301,7 @@ export struct PackingPage {
                   Text('物品总数')
                     .fontSize(12)
                     .fontColor('#E8F0FF')
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
 
@@ -308,7 +313,7 @@ export struct PackingPage {
                   Text('已打包')
                     .fontSize(12)
                     .fontColor('#E8F0FF')
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
 
@@ -320,7 +325,7 @@ export struct PackingPage {
                   Text('打包进度')
                     .fontSize(12)
                     .fontColor('#E8F0FF')
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
               }
@@ -331,38 +336,44 @@ export struct PackingPage {
                   .width(this.progressPercent().toString() + '%')
                   .height('100%')
                   .backgroundColor(Color.White)
-                  .borderRadius(4)
+                  .borderRadius(AppStyle.RADIUS_XS)
+                  .animation({ duration: AppStyle.DURATION_PROGRESS, curve: Curve.EaseOut })
               }
               .width('100%')
               .height(8)
-              .backgroundColor('#ffffff44')
-              .borderRadius(4)
-              .margin({ top: 18 })
+              .backgroundColor('#44FFFFFF')
+              .borderRadius(AppStyle.RADIUS_XS)
+              .margin({ top: AppStyle.SPACE_LG })
             }
             .width('100%')
-            .padding(20)
-            .borderRadius(16)
+            .padding(AppStyle.HERO_PADDING)
+            .borderRadius(AppStyle.RADIUS_LG)
+            .transition(
+              TransitionEffect.OPACITY
+                .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+                .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+            )
             .linearGradient({
               angle: 135,
-              colors: [['#26A69A', 0], ['#00897B', 1]]
+              colors: [['#4C9DFF', 0], ['#0A59F7', 1]]
             })
-            .margin({ bottom: 20 })
+            .margin({ bottom: AppStyle.SPACE_XL })
 
             // ===== 添加按钮 =====
             Row() {
               Button('＋ 添加行李')
                 .fontSize(15)
                 .backgroundColor($r('app.color.theme_primary'))
-                .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+                .padding({ left: AppStyle.SPACE_LG, right: AppStyle.SPACE_LG, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
                 .onClick(() => { this.openAdd(); })
             }
             .width('100%')
             .justifyContent(FlexAlign.End)
-            .margin({ bottom: 14 })
+            .margin({ bottom: AppStyle.SPACE_LG })
 
             // ===== 分类筛选 =====
             Scroll() {
-              Row({ space: 8 }) {
+              Row({ space: AppStyle.SPACE_SM }) {
                 Text('全部')
                   .fontSize(13)
                   .fontColor(this.filter === 'all'
@@ -371,8 +382,8 @@ export struct PackingPage {
                   .backgroundColor(this.filter === 'all'
                     ? $r('app.color.theme_primary')
                     : $r('app.color.bg_card'))
-                  .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                  .borderRadius(14)
+                  .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                  .borderRadius(AppStyle.RADIUS_PILL)
                   .onClick(() => { this.filter = 'all'; })
 
                 ForEach(CATEGORIES, (cat: PackingCategory) => {
@@ -384,8 +395,8 @@ export struct PackingPage {
                     .backgroundColor(this.filter === cat.key
                       ? $r('app.color.theme_primary')
                       : $r('app.color.bg_card'))
-                    .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-                    .borderRadius(14)
+                    .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                    .borderRadius(AppStyle.RADIUS_PILL)
                     .onClick(() => { this.filter = cat.key; })
                 }, (cat: PackingCategory) => cat.key)
               }
@@ -393,10 +404,10 @@ export struct PackingPage {
             .width('100%')
             .scrollable(ScrollDirection.Horizontal)
             .scrollBar(BarState.Off)
-            .margin({ bottom: 10 })
+            .margin({ bottom: AppStyle.SPACE_MD })
 
             // ===== 状态筛选 =====
-            Row({ space: 10 }) {
+            Row({ space: AppStyle.SPACE_MD }) {
               Text('全部 ' + this.visibleItems().length)
                 .fontSize(12)
                 .fontColor(this.statusFilter === 'all'
@@ -405,8 +416,8 @@ export struct PackingPage {
                 .backgroundColor(this.statusFilter === 'all'
                   ? '#546E7A'
                   : $r('app.color.bg_card'))
-                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                .borderRadius(12)
+                .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                .borderRadius(AppStyle.RADIUS_PILL)
                 .onClick(() => { this.statusFilter = 'all'; })
 
               Text('⏳ 待打包 ' + this.pendingList().length)
@@ -417,8 +428,8 @@ export struct PackingPage {
                 .backgroundColor(this.statusFilter === 'pending'
                   ? '#EF6C00'
                   : '#FFF3E0')
-                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                .borderRadius(12)
+                .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                .borderRadius(AppStyle.RADIUS_PILL)
                 .onClick(() => { this.statusFilter = 'pending'; })
 
               Text('✅ 已打包 ' + this.packedList().length)
@@ -429,12 +440,12 @@ export struct PackingPage {
                 .backgroundColor(this.statusFilter === 'packed'
                   ? '#2E7D32'
                   : '#E8F5E9')
-                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-                .borderRadius(12)
+                .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                .borderRadius(AppStyle.RADIUS_PILL)
                 .onClick(() => { this.statusFilter = 'packed'; })
             }
             .width('100%')
-            .margin({ bottom: 16 })
+            .margin({ bottom: AppStyle.SPACE_LG })
 
             // ===== 清单列表 =====
             if (this.isLoading) {
@@ -455,7 +466,7 @@ export struct PackingPage {
                   : '该分类下暂无物品')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 12 })
+                  .margin({ top: AppStyle.SPACE_MD })
               }
               .width('100%')
               .padding({ top: 80 })
@@ -471,10 +482,10 @@ export struct PackingPage {
                     Text(this.pendingList().length.toString() + ' 件')
                       .fontSize(12)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ left: 8 })
+                      .margin({ left: AppStyle.SPACE_SM })
                   }
                   .width('100%')
-                  .margin({ top: 4, bottom: 8 })
+                  .margin({ top: AppStyle.SPACE_XS, bottom: AppStyle.SPACE_SM })
 
                   ForEach(this.pendingList(), (item: PackingItem) => {
                     this.ItemBuilder(item)
@@ -492,10 +503,10 @@ export struct PackingPage {
                     Text(this.packedList().length.toString() + ' 件')
                       .fontSize(12)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ left: 8 })
+                      .margin({ left: AppStyle.SPACE_SM })
                   }
                   .width('100%')
-                  .margin({ top: 16, bottom: 8 })
+                  .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
 
                   ForEach(this.packedList(), (item: PackingItem) => {
                     this.ItemBuilder(item)
@@ -520,8 +531,8 @@ export struct PackingPage {
           .padding({
             left: AppStyle.PAGE_PADDING,
             right: AppStyle.PAGE_PADDING,
-            top: 16,
-            bottom: 24
+            top: AppStyle.SPACE_LG,
+            bottom: AppStyle.SPACE_XXL
           })
         }
         .width('100%')
@@ -541,7 +552,7 @@ export struct PackingPage {
                   .fontSize(AppStyle.TITLE_SIZE)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.text_primary'))
-                  .margin({ bottom: 16 })
+                  .margin({ bottom: AppStyle.SPACE_LG })
 
                 TextInput({ placeholder: '物品名称（如：身份证）', text: this.inputName })
                   .onChange((v: string) => { this.inputName = v; })
@@ -549,7 +560,7 @@ export struct PackingPage {
                 Text('分类')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 14, bottom: 8 })
+                  .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
 
                 Flex({ wrap: FlexWrap.Wrap }) {
                   ForEach(CATEGORIES, (cat: PackingCategory) => {
@@ -561,9 +572,9 @@ export struct PackingPage {
                       .backgroundColor(this.inputCategory === cat.key
                         ? $r('app.color.theme_primary')
                         : $r('app.color.bg_page'))
-                      .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-                      .borderRadius(12)
-                      .margin({ right: 8, bottom: 8 })
+                      .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                      .borderRadius(AppStyle.RADIUS_PILL)
+                      .margin({ right: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
                       .onClick(() => { this.inputCategory = cat.key; })
                   }, (cat: PackingCategory) => cat.key)
                 }
@@ -580,13 +591,13 @@ export struct PackingPage {
                     .onChange((v: string) => { this.inputCount = v; })
                 }
                 .width('100%')
-                .margin({ top: 10 })
+                .margin({ top: AppStyle.SPACE_MD })
 
                 TextInput({ placeholder: '备注（可选）', text: this.inputNote })
-                  .margin({ top: 12 })
+                  .margin({ top: AppStyle.SPACE_MD })
                   .onChange((v: string) => { this.inputNote = v; })
 
-                Row({ space: 12 }) {
+                Row({ space: AppStyle.SPACE_MD }) {
                   Button('取消')
                     .layoutWeight(1)
                     .backgroundColor($r('app.color.text_secondary'))
@@ -597,7 +608,7 @@ export struct PackingPage {
                     .onClick(() => { this.addItem(); })
                 }
                 .width('100%')
-                .margin({ top: 20 })
+                .margin({ top: AppStyle.SPACE_XL })
               }
               .width('100%')
             }
@@ -605,13 +616,19 @@ export struct PackingPage {
           }
           .width('90%')
           .constraintSize({ maxHeight: '85%' })
-          .padding(20)
+          .padding(AppStyle.DIALOG_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(16)
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
         }
         .width('100%')
         .height('100%')
-        .backgroundColor('#99000000')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
         .justifyContent(FlexAlign.Center)
       }
     }

@@ -190,14 +190,14 @@ export struct BudgetPage {
                 .type(InputType.Normal)   // 全键盘 + normalizeMoney 过滤，支持小数
                 .fontColor(Color.White)
                 .placeholderColor('#BBDDFF')
-                .backgroundColor('#ffffff22')
-                .borderRadius(8)
+                .backgroundColor('#22FFFFFF')
+                .borderRadius(AppStyle.RADIUS_SM)
                 .layoutWeight(1)
-                .margin({ left: 8 })
+                .margin({ left: AppStyle.SPACE_SM })
                 .onChange((v: string) => { this.totalBudget = this.normalizeMoney(v); })
             }
             .width('100%')
-            .margin({ top: 16 })
+            .margin({ top: AppStyle.SPACE_LG })
 
             Row() {
               Column() {
@@ -208,7 +208,7 @@ export struct BudgetPage {
                 Text('已支出')
                   .fontSize(12)
                   .fontColor('#E8F0FF')
-                  .margin({ top: 4 })
+                  .margin({ top: AppStyle.SPACE_XS })
               }
               .layoutWeight(1)
 
@@ -216,38 +216,39 @@ export struct BudgetPage {
                 Text('¥ ' + this.moneyText(this.remainingCents()))
                   .fontSize(22)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(this.remainingCents() < 0 ? '#FFD54F' : Color.White)
+                  .fontColor(this.remainingCents() < 0 ? '#FFB4A2' : Color.White)
                 Text(this.remainingCents() < 0 ? '已超支' : '剩余')
                   .fontSize(12)
                   .fontColor('#E8F0FF')
-                  .margin({ top: 4 })
+                  .margin({ top: AppStyle.SPACE_XS })
               }
               .layoutWeight(1)
             }
             .width('100%')
-            .margin({ top: 18 })
+            .margin({ top: AppStyle.SPACE_LG })
 
             Column() {
               Row()
                 .width(this.progressPercent().toString() + '%')
                 .height('100%')
-                .backgroundColor(this.remainingCents() < 0 ? '#FFD54F' : Color.White)
-                .borderRadius(4)
+                .backgroundColor(this.remainingCents() < 0 ? '#FFB4A2' : Color.White)
+                .borderRadius(AppStyle.RADIUS_XS)
+                .animation({ duration: AppStyle.DURATION_PROGRESS, curve: Curve.EaseOut })
             }
             .width('100%')
             .height(8)
-            .backgroundColor('#ffffff44')
-            .borderRadius(4)
-            .margin({ top: 18 })
+            .backgroundColor('#44FFFFFF')
+            .borderRadius(AppStyle.RADIUS_XS)
+            .margin({ top: AppStyle.SPACE_LG })
           }
           .width('100%')
-          .padding(20)
-          .borderRadius(16)
+          .padding(AppStyle.HERO_PADDING)
+          .borderRadius(AppStyle.RADIUS_LG)
           .linearGradient({
             angle: 135,
-            colors: [['#40A0FF', 0], ['#0A59F7', 1]]
+            colors: [['#4C9DFF', 0], ['#0A59F7', 1]]
           })
-          .margin({ bottom: 24 })
+          .margin({ bottom: AppStyle.SPACE_XXL })
 
           // ===== 分类统计展示（横向条形，保留不变）=====
           Column() {
@@ -263,10 +264,10 @@ export struct BudgetPage {
                 Text('还没有支出数据，在下方输入金额后自动生成统计')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 8 })
+                  .margin({ top: AppStyle.SPACE_SM })
               }
               .width('100%')
-              .padding({ top: 24, bottom: 16 })
+              .padding({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_LG })
               .justifyContent(FlexAlign.Center)
             } else {
               ForEach(CATEGORIES, (cat: BudgetCategory, index: number) => {
@@ -278,23 +279,23 @@ export struct BudgetPage {
                     }
                     .width(32)
                     .height(32)
-                    .borderRadius(16)
+                    .borderRadius(AppStyle.RADIUS_PILL)
                     .backgroundColor(cat.color)
                     .justifyContent(FlexAlign.Center)
 
                     Text(cat.name)
                       .fontSize(AppStyle.SUB_SIZE)
                       .fontColor($r('app.color.text_primary'))
-                      .margin({ left: 10 })
+                      .margin({ left: AppStyle.SPACE_SM })
 
                     if (this.maxCategoryIndex() === index) {
                       Text('最高')
                         .fontSize(10)
                         .fontColor(Color.White)
                         .backgroundColor('#FF7043')
-                        .borderRadius(8)
-                        .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-                        .margin({ left: 8 })
+                        .borderRadius(AppStyle.RADIUS_SM)
+                        .padding({ left: AppStyle.SPACE_SM, right: AppStyle.SPACE_SM, top: AppStyle.SPACE_XS, bottom: AppStyle.SPACE_XS })
+                        .margin({ left: AppStyle.SPACE_SM })
                     }
 
                     Blank()
@@ -309,7 +310,7 @@ export struct BudgetPage {
                       .fontColor(cat.barColor)
                       .width(52)
                       .textAlign(TextAlign.End)
-                      .margin({ left: 8 })
+                      .margin({ left: AppStyle.SPACE_SM })
                   }
                   .width('100%')
 
@@ -318,31 +319,37 @@ export struct BudgetPage {
                       .width(this.categoryPercent(index).toString() + '%')
                       .height('100%')
                       .backgroundColor(cat.barColor)
-                      .borderRadius(3)
+                      .borderRadius(AppStyle.RADIUS_XS)
+                      .animation({ duration: AppStyle.DURATION_PROGRESS, curve: Curve.EaseOut })
                   }
                   .width('100%')
                   .height(6)
                   .backgroundColor($r('app.color.bg_page'))
-                  .borderRadius(3)
-                  .margin({ top: 8 })
+                  .borderRadius(AppStyle.RADIUS_XS)
+                  .margin({ top: AppStyle.SPACE_SM })
                 }
                 .width('100%')
-                .padding({ top: 10, bottom: 10 })
+                .padding({ top: AppStyle.SPACE_MD, bottom: AppStyle.SPACE_MD })
               }, (cat: BudgetCategory) => cat.key)
             }
           }
           .width('100%')
-          .padding(16)
+          .padding(AppStyle.CARD_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(12)
-          .margin({ bottom: 24 })
+          .borderRadius(AppStyle.RADIUS_MD)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.translate({ y: 10 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
+          .margin({ bottom: AppStyle.SPACE_XXL })
 
           // ===== 分类输入区 =====
           Text('分类支出')
             .fontSize(AppStyle.BODY_SIZE)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
-            .margin({ bottom: 12 })
+            .margin({ bottom: AppStyle.SPACE_MD })
 
           ForEach(CATEGORIES, (cat: BudgetCategory, index: number) => {
             Row() {
@@ -352,7 +359,7 @@ export struct BudgetPage {
               }
               .width(44)
               .height(44)
-              .borderRadius(22)
+              .borderRadius(AppStyle.RADIUS_PILL)
               .backgroundColor(cat.color)
               .justifyContent(FlexAlign.Center)
 
@@ -360,7 +367,7 @@ export struct BudgetPage {
                 .fontSize(AppStyle.BODY_SIZE)
                 .fontColor($r('app.color.text_primary'))
                 .width(64)
-                .margin({ left: 12 })
+                .margin({ left: AppStyle.SPACE_MD })
 
               Text('¥')
                 .fontSize(AppStyle.SUB_SIZE)
@@ -370,16 +377,21 @@ export struct BudgetPage {
                 .type(InputType.Normal)   // 全键盘 + normalizeMoney 过滤，支持小数
                 .fontSize(AppStyle.BODY_SIZE)
                 .backgroundColor($r('app.color.bg_page'))
-                .borderRadius(8)
+                .borderRadius(AppStyle.RADIUS_SM)
                 .layoutWeight(1)
-                .margin({ left: 6 })
+                .margin({ left: AppStyle.SPACE_SM })
                 .onChange((v: string) => { this.updateAmount(index, v); })
             }
             .width('100%')
-            .padding(14)
+            .padding(AppStyle.CARD_PADDING)
             .backgroundColor($r('app.color.bg_card'))
-            .borderRadius(12)
-            .margin({ bottom: 10 })
+            .borderRadius(AppStyle.RADIUS_MD)
+            .transition(
+              TransitionEffect.OPACITY
+                .combine(TransitionEffect.translate({ y: 10 }))
+                .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+            )
+            .margin({ bottom: AppStyle.SPACE_SM })
           }, (cat: BudgetCategory) => cat.key)
 
           // ===== 合计卡片 =====
@@ -394,13 +406,18 @@ export struct BudgetPage {
               .fontColor($r('app.color.theme_primary'))
           }
           .width('100%')
-          .padding(18)
+          .padding(AppStyle.CARD_PADDING)
           .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(12)
-          .margin({ top: 6, bottom: 16 })
+          .borderRadius(AppStyle.RADIUS_MD)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.translate({ y: 10 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
+          .margin({ top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_LG })
 
           // ===== 保存 / 清空 =====
-          Row({ space: 12 }) {
+          Row({ space: AppStyle.SPACE_MD }) {
             Button('清空')
               .layoutWeight(1)
               .backgroundColor($r('app.color.text_secondary'))
@@ -411,14 +428,14 @@ export struct BudgetPage {
               .onClick(() => { this.save(); })
           }
           .width('100%')
-          .margin({ bottom: 24 })
+          .margin({ bottom: AppStyle.SPACE_XXL })
         }
         .width('100%')
         .padding({
           left: AppStyle.PAGE_PADDING,
           right: AppStyle.PAGE_PADDING,
-          top: 16,
-          bottom: 24
+          top: AppStyle.SPACE_LG,
+          bottom: AppStyle.SPACE_XXL
         })
       }
       .width('100%')

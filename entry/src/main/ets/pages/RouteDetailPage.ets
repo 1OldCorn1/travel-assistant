@@ -55,7 +55,7 @@ struct RouteDetailPage {
                   Text(this.route!.from + ' → ' + this.route!.to)
                     .fontSize(14)
                     .fontColor('#E8F0FF')
-                    .margin({ top: 6 })
+                    .margin({ top: AppStyle.SPACE_SM })
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
@@ -66,11 +66,16 @@ struct RouteDetailPage {
               .width('100%')
             }
             .width('100%')
-            .padding(18)
-            .borderRadius(12)
+            .padding(AppStyle.HERO_PADDING)
+            .borderRadius(AppStyle.RADIUS_MD)
+            .transition(
+              TransitionEffect.OPACITY
+                .combine(TransitionEffect.translate({ y: 10 }))
+                .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+            )
             .linearGradient({
               angle: 135,
-              colors: [['#0A59F7', 0], ['#00B4D8', 1]]
+              colors: [['#0A59F7', 0], ['#4C9DFF', 1]]
             })
 
             // 行程时间
@@ -79,7 +84,7 @@ struct RouteDetailPage {
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
               .width('100%')
-              .margin({ top: 24, bottom: 12 })
+              .margin({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_MD })
 
             Column() {
               Row() {
@@ -91,7 +96,7 @@ struct RouteDetailPage {
                   Text('出发时间')
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
 
@@ -103,7 +108,7 @@ struct RouteDetailPage {
                   Text('预计用时')
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
 
@@ -115,7 +120,7 @@ struct RouteDetailPage {
                   Text('全程距离')
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 4 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .layoutWeight(1)
               }
@@ -127,12 +132,17 @@ struct RouteDetailPage {
                   .fontColor($r('app.color.text_primary'))
               }
               .width('100%')
-              .margin({ top: 16 })
+              .margin({ top: AppStyle.SPACE_LG })
             }
             .width('100%')
-            .padding(16)
+            .padding(AppStyle.CARD_PADDING)
             .backgroundColor($r('app.color.bg_card'))
-            .borderRadius(12)
+            .borderRadius(AppStyle.RADIUS_MD)
+            .transition(
+              TransitionEffect.OPACITY
+                .combine(TransitionEffect.translate({ y: 10 }))
+                .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+            )
 
             // 途径地点时间轴
             Text('途径地点')
@@ -140,7 +150,7 @@ struct RouteDetailPage {
               .fontWeight(FontWeight.Bold)
               .fontColor($r('app.color.text_primary'))
               .width('100%')
-              .margin({ top: 24, bottom: 12 })
+              .margin({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_MD })
 
             Column() {
               // 起点
@@ -149,7 +159,7 @@ struct RouteDetailPage {
                   Column()
                     .width(14)
                     .height(14)
-                    .borderRadius(7)
+                    .borderRadius(AppStyle.RADIUS_PILL)
                     .backgroundColor($r('app.color.theme_primary'))
                   Divider()
                     .vertical(true)
@@ -168,11 +178,11 @@ struct RouteDetailPage {
                   Text('出发 ' + (this.route!.startTime !== '' ? this.route!.startTime : '未设置'))
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 2 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
-                .padding({ left: 12 })
+                .padding({ left: AppStyle.SPACE_MD })
               }
               .width('100%')
 
@@ -183,8 +193,8 @@ struct RouteDetailPage {
                     Column()
                       .width(10)
                       .height(10)
-                      .borderRadius(5)
-                      .backgroundColor('#FF8F00')
+                      .borderRadius(AppStyle.RADIUS_PILL)
+                      .backgroundColor('#4C9DFF')
                     Divider()
                       .vertical(true)
                       .height(36)
@@ -201,11 +211,11 @@ struct RouteDetailPage {
                     Text('第 ' + (idx + 1) + ' 站')
                       .fontSize(12)
                       .fontColor($r('app.color.text_secondary'))
-                      .margin({ top: 2 })
+                      .margin({ top: AppStyle.SPACE_XS })
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
-                  .padding({ left: 12 })
+                  .padding({ left: AppStyle.SPACE_MD })
                 }
                 .width('100%')
               }, (place: string) => place)
@@ -216,8 +226,8 @@ struct RouteDetailPage {
                   Column()
                     .width(14)
                     .height(14)
-                    .borderRadius(7)
-                    .backgroundColor('#00B4D8')
+                    .borderRadius(AppStyle.RADIUS_PILL)
+                    .backgroundColor('#4C9DFF')
                 }
                 .width(18)
                 .alignItems(HorizontalAlign.Center)
@@ -230,24 +240,29 @@ struct RouteDetailPage {
                   Text('预计用时 ' + this.route!.duration)
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 2 })
+                    .margin({ top: AppStyle.SPACE_XS })
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
-                .padding({ left: 12 })
+                .padding({ left: AppStyle.SPACE_MD })
               }
               .width('100%')
             }
             .width('100%')
-            .padding(16)
+            .padding(AppStyle.CARD_PADDING)
             .backgroundColor($r('app.color.bg_card'))
-            .borderRadius(12)
+            .borderRadius(AppStyle.RADIUS_MD)
+            .transition(
+              TransitionEffect.OPACITY
+                .combine(TransitionEffect.translate({ y: 10 }))
+                .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+            )
           }
           .width('100%')
           .padding({
             left: AppStyle.PAGE_PADDING,
             right: AppStyle.PAGE_PADDING,
-            bottom: 24
+            bottom: AppStyle.SPACE_XXL
           })
         }
         .width('100%')
@@ -257,5 +272,20 @@ struct RouteDetailPage {
     .width('100%')
     .height('100%')
     .backgroundColor($r('app.color.bg_page'))
+  }
+
+  pageTransition() {
+    PageTransitionEnter({ type: RouteType.Push, duration: AppStyle.DURATION_PAGE, curve: Curve.EaseOut })
+      .slide(SlideEffect.Right)
+      .opacity(0)
+    PageTransitionExit({ type: RouteType.Push, duration: AppStyle.DURATION_PAGE, curve: Curve.EaseOut })
+      .slide(SlideEffect.Left)
+      .opacity(0)
+    PageTransitionEnter({ type: RouteType.Pop, duration: AppStyle.DURATION_PAGE, curve: Curve.EaseOut })
+      .slide(SlideEffect.Left)
+      .opacity(0)
+    PageTransitionExit({ type: RouteType.Pop, duration: AppStyle.DURATION_PAGE, curve: Curve.EaseOut })
+      .slide(SlideEffect.Right)
+      .opacity(0)
   }
 }

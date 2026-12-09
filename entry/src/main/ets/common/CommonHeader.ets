@@ -30,7 +30,7 @@ export struct CommonHeader {
           Text(this.subtitle)
             .fontSize(AppStyle.SUB_SIZE)
             .fontColor($r('app.color.text_secondary'))
-            .margin({ top: 2 })
+            .margin({ top: AppStyle.SPACE_XS })
         }
       }
       .alignItems(HorizontalAlign.Start)
@@ -42,5 +42,6 @@ export struct CommonHeader {
       : AppStyle.HEADER_HEIGHT)
     .padding({ left: AppStyle.PAGE_PADDING, right: AppStyle.PAGE_PADDING })
     .backgroundColor($r('app.color.bg_card'))
+    .border({ width: { bottom: 1 }, color: $r('app.color.divider') })
   }
 }

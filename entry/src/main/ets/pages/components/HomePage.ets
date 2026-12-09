@@ -48,14 +48,14 @@ export struct HomePage {
           Text('一站式规划你的出行安排')
             .fontSize(AppStyle.SUB_SIZE)
             .fontColor('#E8F0FF')
-            .margin({ top: 8 })
+            .margin({ top: AppStyle.SPACE_SM })
         }
         .width('100%')
-        .padding({ top: 24, bottom: 28, left: AppStyle.PAGE_PADDING })
+        .padding({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_XXL, left: AppStyle.PAGE_PADDING })
         .alignItems(HorizontalAlign.Start)
         .linearGradient({
           angle: 135,
-          colors: [['#0A59F7', 0], ['#00B4D8', 1]]
+          colors: [['#0A59F7', 0], ['#4C9DFF', 1]]
         })
 
         // 项目简介卡片
@@ -64,7 +64,7 @@ export struct HomePage {
             .fontSize(AppStyle.TITLE_SIZE)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
-            .margin({ bottom: 10 })
+            .margin({ bottom: AppStyle.SPACE_MD })
 
           Text('本应用基于 HarmonyOS 开发，面向出行人群，提供旅行计划管理、路线查看、旅行预算统计、行李清单管理四大功能，帮你一站式规划出行安排。')
             .fontSize(AppStyle.BODY_SIZE)
@@ -72,10 +72,15 @@ export struct HomePage {
             .lineHeight(24)
         }
         .width('100%')
-        .padding(16)
-        .margin({ top: 16 })
+        .padding(AppStyle.CARD_PADDING)
+        .margin({ top: AppStyle.SPACE_LG })
         .backgroundColor($r('app.color.bg_card'))
-        .borderRadius(12)
+        .borderRadius(AppStyle.RADIUS_MD)
+        .transition(
+          TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 10 }))
+            .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+        )
 
         // 功能入口标题
         Text('功能入口')
@@ -83,7 +88,7 @@ export struct HomePage {
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
           .width('100%')
-          .margin({ top: 24, bottom: 12 })
+          .margin({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_MD })
 
         // 2×2 功能入口卡片
         Grid() {
@@ -96,17 +101,22 @@ export struct HomePage {
                   .fontSize(AppStyle.BODY_SIZE)
                   .fontWeight(FontWeight.Medium)
                   .fontColor($r('app.color.text_primary'))
-                  .margin({ top: 8 })
+                  .margin({ top: AppStyle.SPACE_SM })
                 Text(item.desc)
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: 4 })
+                  .margin({ top: AppStyle.SPACE_XS })
               }
               .width('100%')
               .height('100%')
-              .padding(16)
+              .padding(AppStyle.CARD_PADDING)
               .backgroundColor($r('app.color.bg_card'))
-              .borderRadius(12)
+              .borderRadius(AppStyle.RADIUS_MD)
+              .transition(
+                TransitionEffect.OPACITY
+                  .combine(TransitionEffect.translate({ y: 10 }))
+                  .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+              )
               .onClick(() => {
                 this.onNavigate(item.target);
               })
@@ -115,8 +125,8 @@ export struct HomePage {
         }
         .columnsTemplate('1fr 1fr')
         .rowsTemplate('1fr 1fr')
-        .columnsGap(12)
-        .rowsGap(12)
+        .columnsGap(AppStyle.SPACE_MD)
+        .rowsGap(AppStyle.SPACE_MD)
         .width('100%')
         .height(280)
 
@@ -126,10 +136,10 @@ export struct HomePage {
           .fontWeight(FontWeight.Bold)
           .fontColor($r('app.color.text_primary'))
           .width('100%')
-          .margin({ top: 24, bottom: 12 })
+          .margin({ top: AppStyle.SPACE_XXL, bottom: AppStyle.SPACE_MD })
 
         Scroll() {
-          Row({ space: 12 }) {
+          Row({ space: AppStyle.SPACE_MD }) {
             ForEach(this.destinations, (item: DestinationItem) => {
               Column() {
                 // 图片区（渐变 + emoji 占位）
@@ -140,7 +150,7 @@ export struct HomePage {
                 .width('100%')
                 .height(88)
                 .borderRadius({
-                  topLeft: 12, topRight: 12,
+                  topLeft: AppStyle.RADIUS_MD, topRight: AppStyle.RADIUS_MD,
                   bottomLeft: 0, bottomRight: 0
                 })
                 .linearGradient({
@@ -158,30 +168,35 @@ export struct HomePage {
                   Text(item.province)
                     .fontSize(AppStyle.SUB_SIZE)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 2 })
+                    .margin({ top: AppStyle.SPACE_XS })
                   Text(item.desc)
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
-                    .margin({ top: 6 })
+                    .margin({ top: AppStyle.SPACE_SM })
                     .maxLines(2)
                   Text('⭐ ' + item.rating)
                     .fontSize(12)
                     .fontColor('#FF8F00')
-                    .margin({ top: 8 })
+                    .margin({ top: AppStyle.SPACE_SM })
                 }
                 .width('100%')
                 .layoutWeight(1)   // 占满剩余高度，各卡片文字区对齐
-                .padding(10)
+                .padding(AppStyle.SPACE_SM)
                 .alignItems(HorizontalAlign.Start)
               }
               .width(140)
               .height(210)         // 卡片固定高度，统一不齐
               .backgroundColor($r('app.color.bg_card'))
-              .borderRadius(12)
+              .borderRadius(AppStyle.RADIUS_MD)
+              .transition(
+                TransitionEffect.OPACITY
+                  .combine(TransitionEffect.translate({ y: 10 }))
+                  .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+              )
               .clip(true)
             }, (item: DestinationItem) => item.name)
           }
-          .padding({ right: 20 })
+          .padding({ right: AppStyle.PAGE_PADDING })
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
@@ -193,7 +208,7 @@ export struct HomePage {
       .padding({
         left: AppStyle.PAGE_PADDING,
         right: AppStyle.PAGE_PADDING,
-        bottom: 24
+        bottom: AppStyle.SPACE_XXL
       })
     }
     .width('100%')
