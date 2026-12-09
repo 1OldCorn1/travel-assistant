@@ -1,12 +1,15 @@
 import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
+import { BudgetDatabase, BudgetItem } from '../../common/BudgetDatabase';
+import { common } from '@kit.AbilityKit';
+import { promptAction } from '@kit.ArkUI';
 
 // 预算分类
 interface BudgetCategory {
   key: string;
   icon: string;
   name: string;
-  color: string;   // 图标背景色
+  color: string;
 }
 
 const CATEGORIES: BudgetCategory[] = [
@@ -20,10 +23,31 @@ const CATEGORIES: BudgetCategory[] = [
 
 @Component
 export struct BudgetPage {
-  @State totalBudget: string = '';                    // 总预算金额
-  @State amounts: string[] = ['', '', '', '', '', '']; // 各分类金额，与 CATEGORIES 一一对应
+  @State totalBudget: string = '';
+  @State amounts: string[] = ['', '', '', '', '', ''];
+  @State isLoading: boolean = true;
 
-  // 更新某个分类的金额（用 slice 重新赋值，触发 UI 刷新）
+  private db: BudgetDatabase = BudgetDatabase.getInstance();
+
+  async aboutToAppear(): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    await this.db.init(context);
+    // 读库回填：上次录入的数据重新显示出来
+    const saved: BudgetItem | null = await this.db.queryBudget();
+    if (saved !== null) {
+      this.totalBudget = saved.totalBudget;
+      const next: string[] = this.amounts.slice();
+      next[0] = saved.transport;
+      next[1] = saved.hotel;
+      next[2] = saved.food;
+      next[3] = saved.ticket;
+      next[4] = saved.shopping;
+      next[5] = saved.other;
+      this.amounts = next;
+    }
+    this.isLoading = false;
+  }
+
   private updateAmount(index: number, value: string): void {
     const next: string[] = this.amounts.slice();
     next[index] = value;
@@ -42,13 +66,11 @@ export struct BudgetPage {
     return sum;
   }
 
-  // 剩余（可能为负 = 超支）
+  // 剩余（负数 = 超支）
   private remaining(): number {
-    const budget: number = Number(this.totalBudget);
-    return budget - this.totalSpent();
+    return Number(this.totalBudget) - this.totalSpent();
   }
 
-  // 进度百分比（0~100，防止超 100 撑破进度条）
   private progressPercent(): number {
     const budget: number = Number(this.totalBudget);
     if (budget <= 0) {
@@ -58,9 +80,30 @@ export struct BudgetPage {
     return pct > 100 ? 100 : pct;
   }
 
-  // 金额格式化：保留两位小数
   private moneyText(value: number): string {
     return value.toFixed(2);
+  }
+
+  // 保存录入
+  async save(): Promise<void> {
+    if (this.totalBudget.trim() === '') {
+      promptAction.showToast({ message: '请先输入总预算' });
+      return;
+    }
+    const rows: number = await this.db.saveBudget(this.totalBudget.trim(), this.amounts);
+    if (rows >= 0) {
+      promptAction.showToast({ message: '预算已保存' });
+    } else {
+      promptAction.showToast({ message: '保存失败，请重试' });
+    }
+  }
+
+  // 清空
+  async clear(): Promise<void> {
+    await this.db.clearBudget();
+    this.totalBudget = '';
+    this.amounts = ['', '', '', '', '', ''];
+    promptAction.showToast({ message: '预算已清空' });
   }
 
   build() {
@@ -93,7 +136,6 @@ export struct BudgetPage {
             .width('100%')
             .margin({ top: 16 })
 
-            // 已支出 / 剩余
             Row() {
               Column() {
                 Text('¥ ' + this.moneyText(this.totalSpent()))
@@ -122,7 +164,6 @@ export struct BudgetPage {
             .width('100%')
             .margin({ top: 18 })
 
-            // 进度条（自绘：底槽 + 前景）
             Column() {
               Row()
                 .width(this.progressPercent().toString() + '%')
@@ -145,14 +186,13 @@ export struct BudgetPage {
           })
           .margin({ bottom: 24 })
 
-          // ===== 分类输入区标题 =====
+          // ===== 分类输入区 =====
           Text('分类支出')
             .fontSize(AppStyle.BODY_SIZE)
             .fontWeight(FontWeight.Bold)
             .fontColor($r('app.color.text_primary'))
             .margin({ bottom: 12 })
 
-          // ===== 分类输入列表 =====
           ForEach(CATEGORIES, (cat: BudgetCategory, index: number) => {
             Row() {
               Column() {
@@ -206,7 +246,21 @@ export struct BudgetPage {
           .padding(18)
           .backgroundColor($r('app.color.bg_card'))
           .borderRadius(12)
-          .margin({ top: 6, bottom: 24 })
+          .margin({ top: 6, bottom: 16 })
+
+          // ===== 【新增】保存 / 清空 =====
+          Row({ space: 12 }) {
+            Button('清空')
+              .layoutWeight(1)
+              .backgroundColor($r('app.color.text_secondary'))
+              .onClick(() => { this.clear(); })
+            Button('保存预算')
+              .layoutWeight(2)
+              .backgroundColor($r('app.color.theme_primary'))
+              .onClick(() => { this.save(); })
+          }
+          .width('100%')
+          .margin({ bottom: 24 })
         }
         .width('100%')
         .padding({
