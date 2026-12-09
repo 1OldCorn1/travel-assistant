@@ -10,6 +10,7 @@ export struct PlanPage {
   @State isLoading: boolean = true;
   @State showForm: boolean = false;
   @State editingId: number = -1;   // -1 表示新增，否则表示正在编辑的 id
+  @State pendingDeleteId: number = -1;  // 待删除的计划 id，-1 表示没有
 
   @State inputTitle: string = '';
   @State inputDestination: string = '';
@@ -158,12 +159,19 @@ export struct PlanPage {
     }
   }
 
-  async deletePlan(id: number): Promise<void> {
+  // 【新增】点 ✕ 先弹出确认框，不直接删
+  private askDelete(id: number): void {
+    this.pendingDeleteId = id;
+  }
+
+  // 【改造】真正执行删除（原来叫 deletePlan）
+  async doDelete(id: number): Promise<void> {
     const result: number = await this.db.deletePlan(id);
     if (result > 0) {
       promptAction.showToast({ message: '计划已删除' });
       await this.refresh();
     }
+    this.pendingDeleteId = -1;   // 关掉确认框
   }
 
   build() {
@@ -260,7 +268,7 @@ export struct PlanPage {
                       .fontColor($r('app.color.text_secondary'))
                       .padding(6)
                       .onClick(() => {
-                        this.deletePlan(item.id);
+                        this.askDelete(item.id);   // 【改】先确认
                       })
                   }
                 }
@@ -307,7 +315,6 @@ export struct PlanPage {
                   .onChange((v: string) => { this.inputDestination = v; })
                   .margin({ top: 10 })
 
-                // 出行日期：出发
                 Row() {
                   Text('出发日期')
                     .fontSize(AppStyle.SUB_SIZE)
@@ -326,11 +333,8 @@ export struct PlanPage {
                 .margin({ top: 10 })
                 .backgroundColor($r('app.color.bg_page'))
                 .borderRadius(8)
-                .onClick(() => {
-                  this.pickDate(true);
-                })
+                .onClick(() => { this.pickDate(true); })
 
-                // 出行日期：返回
                 Row() {
                   Text('返回日期')
                     .fontSize(AppStyle.SUB_SIZE)
@@ -349,9 +353,7 @@ export struct PlanPage {
                 .margin({ top: 8 })
                 .backgroundColor($r('app.color.bg_page'))
                 .borderRadius(8)
-                .onClick(() => {
-                  this.pickDate(false);
-                })
+                .onClick(() => { this.pickDate(false); })
 
                 Text('每日安排')
                   .fontSize(AppStyle.SUB_SIZE)
@@ -385,9 +387,7 @@ export struct PlanPage {
                   .fontColor($r('app.color.theme_primary'))
                   .width('100%')
                   .margin({ top: 4 })
-                  .onClick(() => {
-                    this.addDay();
-                  })
+                  .onClick(() => { this.addDay(); })
 
                 TextInput({ placeholder: '备注（可选）', text: this.inputNote })
                   .margin({ top: 14 })
@@ -411,6 +411,42 @@ export struct PlanPage {
           }
           .width('90%')
           .constraintSize({ maxHeight: '85%' })
+          .padding(20)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(16)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .justifyContent(FlexAlign.Center)
+      }
+
+      // ===== 【新增】删除确认弹窗 =====
+      if (this.pendingDeleteId >= 0) {
+        Column() {
+          Column() {
+            Text('删除计划')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text('确定要删除这条计划吗？删除后无法恢复。')
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 12 })
+            Row({ space: 12 }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.pendingDeleteId = -1; })
+              Button('删除')
+                .layoutWeight(1)
+                .backgroundColor('#E8684A')
+                .onClick(() => { this.doDelete(this.pendingDeleteId); })
+            }
+            .width('100%')
+            .margin({ top: 20 })
+          }
+          .width('80%')
           .padding(20)
           .backgroundColor($r('app.color.bg_card'))
           .borderRadius(16)

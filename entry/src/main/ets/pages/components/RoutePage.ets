@@ -24,15 +24,16 @@ function transportColors(transport: string): string[] {
 export struct RoutePage {
   @State routes: RouteItem[] = [];
   @State showAdd: boolean = false;
-  @State isLoading: boolean = true;   // 加载态，避免首帧闪烁
+  @State isLoading: boolean = true;
+  @State pendingDeleteId: number = -1;   // 【新增】待删除的路线 id
 
   @State inputTitle: string = '';
   @State inputFrom: string = '';
   @State inputTo: string = '';
-  @State inputDistance: string = '';       // 距离数值
-  @State inputDistanceUnit: string = 'km'; // 距离单位，默认 km
-  @State inputDuration: string = '';       // 用时数值
-  @State inputDurationUnit: string = '分钟'; // 用时单位，默认分钟
+  @State inputDistance: string = '';
+  @State inputDistanceUnit: string = 'km';
+  @State inputDuration: string = '';
+  @State inputDurationUnit: string = '分钟';
   @State inputTransport: string = '自驾';
   @State inputStartTime: string = '';
   @State inputWaypoints: string = '';
@@ -43,8 +44,8 @@ export struct RoutePage {
     const context = getContext(this) as common.UIAbilityContext;
     await this.db.init(context);
     await this.refresh();
-    await this.db.dumpTable();   // 启动时打印整张表到 Log 窗口
-    this.isLoading = false;      // 数据加载完再显示列表
+    await this.db.dumpTable();
+    this.isLoading = false;
     if (this.inputStartTime === '') {
       this.inputStartTime = this.formatNow();
     }
@@ -91,13 +92,28 @@ export struct RoutePage {
       this.inputWaypoints = '';
       this.showAdd = false;
       await this.refresh();
-      await this.db.dumpTable();   // 保存后打印最新数据
+      await this.db.dumpTable();
     } else {
       promptAction.showToast({ message: '保存失败，请重试' });
     }
   }
 
-  // 格式化当前时间：yyyy-MM-dd HH:mm
+  // 【新增】点 ✕ 先弹确认
+  private askDelete(id: number): void {
+    this.pendingDeleteId = id;
+  }
+
+  // 【新增】真正执行删除
+  async doDelete(id: number): Promise<void> {
+    const result: number = await this.db.deleteRoute(id);
+    if (result > 0) {
+      promptAction.showToast({ message: '路线已删除' });
+      await this.refresh();
+      await this.db.dumpTable();   // 删除后打印最新表，方便核对
+    }
+    this.pendingDeleteId = -1;
+  }
+
   private formatNow(): string {
     const d: Date = new Date();
     const y: number = d.getFullYear();
@@ -110,7 +126,6 @@ export struct RoutePage {
     return `${y}-${m}-${day} ${hh}:${mm}`;
   }
 
-  // 弹出日期+时间选择器
   private pickStartTime(): void {
     const now: Date = new Date();
     DatePickerDialog.show({
@@ -134,11 +149,10 @@ export struct RoutePage {
     });
   }
 
-  // 数值+单位输入行（距离/用时通用）
   @Builder
   NumberWithUnit(label: string, value: string, unit: string,
-                 units: string[], onChangeValue: (v: string) => void,
-                 onChangeUnit: (u: string) => void) {
+    units: string[], onChangeValue: (v: string) => void,
+    onChangeUnit: (u: string) => void) {
     Row() {
       Text(label)
         .fontSize(AppStyle.SUB_SIZE)
@@ -157,7 +171,6 @@ export struct RoutePage {
     .margin({ top: 10 })
   }
 
-  // 把字符串数组转成 Select 所需的 SelectOption[]，显式类型注解避免匿名对象字面量报错
   private buildOptions(units: string[]): SelectOption[] {
     return units.map((u: string): SelectOption => ({ value: u }));
   }
@@ -173,9 +186,7 @@ export struct RoutePage {
             .fontSize(15)
             .backgroundColor($r('app.color.theme_primary'))
             .padding({ left: 16, right: 16, top: 8, bottom: 8 })
-            .onClick(() => {
-              this.showAdd = true;
-            })
+            .onClick(() => { this.showAdd = true; })
         }
         .width('100%')
         .justifyContent(FlexAlign.End)
@@ -188,7 +199,6 @@ export struct RoutePage {
         Scroll() {
           Column() {
             if (this.isLoading) {
-              // 加载中占位，避免先闪「暂无路线」
               Column() {
                 Text('加载中...')
                   .fontSize(AppStyle.SUB_SIZE)
@@ -228,6 +238,7 @@ export struct RoutePage {
                   })
                   .justifyContent(FlexAlign.Center)
 
+                  // 【关键】跳转挂在这个内容 Column 上，不再挂整个 Row
                   Column() {
                     Text(item.title)
                       .fontSize(AppStyle.BODY_SIZE)
@@ -245,22 +256,30 @@ export struct RoutePage {
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
                   .padding({ left: 12 })
+                  .onClick(() => {
+                    router.pushUrl({
+                      url: 'pages/RouteDetailPage',
+                      params: { route: item }
+                    });
+                  })
 
-                  Text('›')
-                    .fontSize(26)
-                    .fontColor($r('app.color.text_secondary'))
+                  // 【新增】右侧操作列：删除
+                  Column() {
+                    Text('✕')
+                      .fontSize(18)
+                      .fontColor($r('app.color.text_secondary'))
+                      .padding(6)
+                      .onClick(() => {
+                        this.askDelete(item.id);
+                      })
+                  }
+                  .justifyContent(FlexAlign.Center)
                 }
                 .width('100%')
                 .padding(14)
                 .backgroundColor($r('app.color.bg_card'))
                 .borderRadius(12)
                 .margin({ bottom: 12 })
-                .onClick(() => {
-                  router.pushUrl({
-                    url: 'pages/RouteDetailPage',
-                    params: { route: item }
-                  });
-                })
               }, (item: RouteItem) => item.id.toString())
             }
           }
@@ -297,7 +316,6 @@ export struct RoutePage {
               .onChange((v: string) => { this.inputTo = v; })
               .margin({ top: 10 })
 
-            // 出发时间：可点击的时间选择器
             Row() {
               Text('出发时间')
                 .fontSize(AppStyle.SUB_SIZE)
@@ -316,18 +334,14 @@ export struct RoutePage {
             .margin({ top: 10 })
             .backgroundColor($r('app.color.bg_page'))
             .borderRadius(8)
-            .onClick(() => {
-              this.pickStartTime();
-            })
+            .onClick(() => { this.pickStartTime(); })
 
-            // 距离：数值 + 单位（默认 km，可选 m / 英里）
             this.NumberWithUnit(
               '距离', this.inputDistance, this.inputDistanceUnit,
               ['km', 'm', '英里'],
               (v: string) => { this.inputDistance = v; },
               (u: string) => { this.inputDistanceUnit = u; }
             )
-            // 用时：数值 + 单位（默认分钟，可选小时）
             this.NumberWithUnit(
               '用时', this.inputDuration, this.inputDurationUnit,
               ['分钟', '小时'],
@@ -374,6 +388,42 @@ export struct RoutePage {
             .margin({ top: 20 })
           }
           .width('88%')
+          .padding(20)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(16)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor('#99000000')
+        .justifyContent(FlexAlign.Center)
+      }
+
+      // ===== 【新增】删除确认弹窗 =====
+      if (this.pendingDeleteId >= 0) {
+        Column() {
+          Column() {
+            Text('删除路线')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text('确定要删除这条路线吗？删除后无法恢复。')
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 12 })
+            Row({ space: 12 }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.pendingDeleteId = -1; })
+              Button('删除')
+                .layoutWeight(1)
+                .backgroundColor('#E8684A')
+                .onClick(() => { this.doDelete(this.pendingDeleteId); })
+            }
+            .width('100%')
+            .margin({ top: 20 })
+          }
+          .width('80%')
           .padding(20)
           .backgroundColor($r('app.color.bg_card'))
           .borderRadius(16)
