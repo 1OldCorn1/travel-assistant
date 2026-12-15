@@ -11,6 +11,7 @@ export struct PlanPage {
   @State showForm: boolean = false;
   @State editingId: number = -1;   // -1 表示新增，否则表示正在编辑的 id
   @State pendingDeleteId: number = -1;  // 待删除的计划 id，-1 表示没有
+  @State listVersion: number = 0;       // 列表刷新版本号，强制 ForEach 重建
 
   @State inputTitle: string = '';
   @State inputDestination: string = '';
@@ -30,6 +31,7 @@ export struct PlanPage {
 
   async refresh(): Promise<void> {
     this.plans = await this.db.queryAll();
+    this.listVersion += 1;   // key 变化 -> 列表重建，文本一定重绘
   }
 
   private formatDate(d: Date): string {
@@ -55,7 +57,7 @@ export struct PlanPage {
       onAccept: (dateResult: DatePickerResult) => {
         const y: number = dateResult.year;
         const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
-        const m: number = rawMonth + 1;
+        const m: number = rawMonth + 1;   // DatePickerResult.month 是 0~11，需 +1
         const d: number = dateResult.day;
         const mm: string = m < 10 ? '0' + m : m.toString();
         const dd: string = d < 10 ? '0' + d : d.toString();
@@ -94,15 +96,13 @@ export struct PlanPage {
 
   private updateDayDate(index: number, value: string): void {
     const newDays: DayPlan[] = this.inputDays.slice();
-    const day: DayPlan = newDays[index];
-    day.date = value;
+    newDays[index] = { date: value, content: newDays[index].content };
     this.inputDays = newDays;
   }
 
   private updateDayContent(index: number, value: string): void {
     const newDays: DayPlan[] = this.inputDays.slice();
-    const day: DayPlan = newDays[index];
-    day.content = value;
+    newDays[index] = { date: newDays[index].date, content: value };
     this.inputDays = newDays;
   }
 
@@ -125,7 +125,12 @@ export struct PlanPage {
     this.inputDestination = item.destination;
     this.inputStartDate = item.startDate;
     this.inputEndDate = item.endDate;
-    this.inputDays = item.days.slice();
+    // 深拷贝 days，避免编辑时污染列表里的原对象
+    const daysCopy: DayPlan[] = [];
+    for (const d of item.days) {
+      daysCopy.push({ date: d.date, content: d.content });
+    }
+    this.inputDays = daysCopy;
     this.inputNote = item.note;
     this.showForm = true;
   }
@@ -146,10 +151,13 @@ export struct PlanPage {
     let ok: number = -1;
     if (this.editingId === -1) {
       ok = await this.db.addPlan(input);
+      console.info(`[PlanPage] addPlan rowId=${ok}`);
     } else {
       ok = await this.db.updatePlan(this.editingId, input);
+      console.info(`[PlanPage] updatePlan id=${this.editingId} rows=${ok}`);
     }
-    if (ok >= 0) {
+    // 关键：必须 > 0 才算真写进去，原来 >= 0 把返回 0 当成功，导致假保存
+    if (ok > 0) {
       promptAction.showToast({
         message: this.editingId === -1 ? '计划创建成功' : '计划修改成功'
       });
@@ -160,12 +168,12 @@ export struct PlanPage {
     }
   }
 
-  // 【新增】点 ✕ 先弹出确认框，不直接删
+  // 点 ✕ 先弹出确认框，不直接删
   private askDelete(id: number): void {
     this.pendingDeleteId = id;
   }
 
-  // 【改造】真正执行删除（原来叫 deletePlan）
+  // 真正执行删除
   async doDelete(id: number): Promise<void> {
     const result: number = await this.db.deletePlan(id);
     if (result > 0) {
@@ -269,7 +277,7 @@ export struct PlanPage {
                       .fontColor($r('app.color.text_secondary'))
                       .padding(AppStyle.SPACE_SM)
                       .onClick(() => {
-                        this.askDelete(item.id);   // 【改】先确认
+                        this.askDelete(item.id);
                       })
                   }
                 }
@@ -286,7 +294,7 @@ export struct PlanPage {
                 .onClick(() => {
                   this.openEdit(item);
                 })
-              }, (item: PlanItem) => item.id.toString())
+              }, (item: PlanItem) => item.id.toString() + '_' + this.listVersion.toString())
             }
           }
           .width('100%')
@@ -433,7 +441,7 @@ export struct PlanPage {
         .justifyContent(FlexAlign.Center)
       }
 
-      // ===== 【新增】删除确认弹窗 =====
+      // ===== 删除确认弹窗 =====
       if (this.pendingDeleteId >= 0) {
         Column() {
           Column() {
