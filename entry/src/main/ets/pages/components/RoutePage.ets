@@ -141,8 +141,13 @@ export struct RoutePage {
             const min: number = timeResult.minute;
             const hh: string = h < 10 ? '0' + h : h.toString();
             const mm: string = min < 10 ? '0' + min : min.toString();
+            const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
+            const mon: number = rawMonth + 1;
+            const monStr: string = mon < 10 ? '0' + mon : mon.toString();
+            const rawDay: number = dateResult.day === undefined ? 1 : dateResult.day;
+            const dayStr: string = rawDay < 10 ? '0' + rawDay : rawDay.toString();
             this.inputStartTime =
-              `${dateResult.year}-${dateResult.month}-${dateResult.day} ${hh}:${mm}`;
+              `${dateResult.year}-${monStr}-${dayStr} ${hh}:${mm}`;
           }
         });
       }

@@ -54,7 +54,8 @@ export struct PlanPage {
       selected: now,
       onAccept: (dateResult: DatePickerResult) => {
         const y: number = dateResult.year;
-        const m: number = dateResult.month;
+        const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
+        const m: number = rawMonth + 1;
         const d: number = dateResult.day;
         const mm: string = m < 10 ? '0' + m : m.toString();
         const dd: string = d < 10 ? '0' + d : d.toString();
