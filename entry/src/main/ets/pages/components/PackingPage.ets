@@ -26,14 +26,14 @@ export struct PackingPage {
   @State filter: string = 'all';
   @State statusFilter: string = 'all';
   @State showAdd: boolean = false;
-  @State isLoading: boolean = true;   // 【新增】避免首帧闪空
+  @State isLoading: boolean = true;   // 避免首帧闪空
+  @State editingId: number = -1;      // -1 表示新增，否则表示正在编辑的 id
   @State inputName: string = '';
   @State inputCategory: string = 'doc';
   @State inputCount: string = '1';
   @State inputNote: string = '';
 
   private db: PackingDatabase = PackingDatabase.getInstance();
-  private nextId: number = 1;   // 兜底 id（正常用数据库返回的自增 id）
 
   async aboutToAppear(): Promise<void> {
     const context = getContext(this) as common.UIAbilityContext;
@@ -112,7 +112,9 @@ export struct PackingPage {
     return CATEGORIES[CATEGORIES.length - 1];
   }
 
+  // 打开新增弹窗：先清 editingId 和表单
   private openAdd(): void {
+    this.editingId = -1;
     this.inputName = '';
     this.inputCategory = this.filter === 'all' ? 'doc' : this.filter;
     this.inputCount = '1';
@@ -120,8 +122,18 @@ export struct PackingPage {
     this.showAdd = true;
   }
 
-  // 【改】新增：先写数据库，成功后再更新内存列表
-  async addItem(): Promise<void> {
+  // 打开编辑弹窗：把已有物品回填到表单
+  private openEdit(item: PackingItem): void {
+    this.editingId = item.id;
+    this.inputName = item.name;
+    this.inputCategory = item.category;
+    this.inputCount = item.count.toString();
+    this.inputNote = item.note;
+    this.showAdd = true;
+  }
+
+  // 新增/修改共用：按 editingId 判断走 addItem 还是 updateItem
+  async saveItem(): Promise<void> {
     if (this.inputName.trim() === '') {
       promptAction.showToast({ message: '请填写物品名称' });
       return;
@@ -130,28 +142,63 @@ export struct PackingPage {
     if (!(count > 0)) {
       count = 1;
     }
-    const item: PackingItem = {
-      id: this.nextId,
-      name: this.inputName.trim(),
-      category: this.inputCategory,
-      count: count,
-      checked: false,
-      note: this.inputNote.trim()
-    };
-    const rowId: number = await this.db.addItem(item);
-    if (rowId < 0) {
-      promptAction.showToast({ message: '保存失败，请重试' });
-      return;
+    if (this.editingId === -1) {
+      // 新增
+      const item: PackingItem = {
+        id: 0,
+        name: this.inputName.trim(),
+        category: this.inputCategory,
+        count: count,
+        checked: false,
+        note: this.inputNote.trim()
+      };
+      const rowId: number = await this.db.addItem(item);
+      if (rowId < 0) {
+        promptAction.showToast({ message: '保存失败，请重试' });
+        return;
+      }
+      item.id = rowId;   // 用数据库生成的 id
+      const next: PackingItem[] = this.items.slice();
+      next.push(item);
+      this.items = next;
+      promptAction.showToast({ message: '已添加到清单' });
+    } else {
+      // 修改：保留原来的勾选状态
+      let checked: boolean = false;
+      for (let i = 0; i < this.items.length; i++) {
+        if (this.items[i].id === this.editingId) {
+          checked = this.items[i].checked;
+          break;
+        }
+      }
+      const changed: PackingItem = {
+        id: this.editingId,
+        name: this.inputName.trim(),
+        category: this.inputCategory,
+        count: count,
+        checked: checked,
+        note: this.inputNote.trim()
+      };
+      const rows: number = await this.db.updateItem(changed);
+      if (rows < 0) {
+        promptAction.showToast({ message: '保存失败，请重试' });
+        return;
+      }
+      const next: PackingItem[] = [];
+      for (let i = 0; i < this.items.length; i++) {
+        if (this.items[i].id === this.editingId) {
+          next.push(changed);
+        } else {
+          next.push(this.items[i]);
+        }
+      }
+      this.items = next;
+      promptAction.showToast({ message: '已修改' });
     }
-    item.id = rowId;   // 用数据库生成的 id，保证和库里一致
-    const next: PackingItem[] = this.items.slice();
-    next.push(item);
-    this.items = next;
     this.showAdd = false;
-    promptAction.showToast({ message: '已添加到清单' });
   }
 
-  // 【改】勾选：同步写数据库
+  // 勾选：同步写数据库
   async toggleCheck(id: number): Promise<void> {
     let newChecked: boolean = false;
     const next: PackingItem[] = [];
@@ -176,7 +223,7 @@ export struct PackingPage {
     await this.db.updateChecked(id, newChecked);
   }
 
-  // 【改】删除：同步删数据库
+  // 删除：同步删数据库
   async removeItem(id: number): Promise<void> {
     await this.db.deleteItem(id);
     const next: PackingItem[] = [];
@@ -260,12 +307,21 @@ export struct PackingPage {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .padding({ left: AppStyle.SPACE_MD })
+      .onClick(() => { this.openEdit(item); })   // 点内容区进入编辑
 
-      Text('✕')
-        .fontSize(16)
-        .fontColor($r('app.color.text_secondary'))
-        .padding(AppStyle.SPACE_SM)
-        .onClick(() => { this.removeItem(item.id); })
+      // 编辑 + 删除按钮列
+      Column() {
+        Text('✎')
+          .fontSize(16)
+          .fontColor($r('app.color.theme_primary'))
+          .padding(AppStyle.SPACE_SM)
+          .onClick(() => { this.openEdit(item); })
+        Text('✕')
+          .fontSize(16)
+          .fontColor($r('app.color.text_secondary'))
+          .padding(AppStyle.SPACE_SM)
+          .onClick(() => { this.removeItem(item.id); })
+      }
     }
     .width('100%')
     .padding(AppStyle.CARD_PADDING)
@@ -542,13 +598,13 @@ export struct PackingPage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // ===== 添加弹窗 =====
+      // ===== 新增/编辑弹窗 =====
       if (this.showAdd) {
         Column() {
           Column() {
             Scroll() {
               Column() {
-                Text('添加行李')
+                Text(this.editingId === -1 ? '添加行李' : '编辑行李')
                   .fontSize(AppStyle.TITLE_SIZE)
                   .fontWeight(FontWeight.Bold)
                   .fontColor($r('app.color.text_primary'))
@@ -602,10 +658,10 @@ export struct PackingPage {
                     .layoutWeight(1)
                     .backgroundColor($r('app.color.text_secondary'))
                     .onClick(() => { this.showAdd = false; })
-                  Button('添加')
+                  Button(this.editingId === -1 ? '添加' : '保存')
                     .layoutWeight(2)
                     .backgroundColor($r('app.color.theme_primary'))
-                    .onClick(() => { this.addItem(); })
+                    .onClick(() => { this.saveItem(); })
                 }
                 .width('100%')
                 .margin({ top: AppStyle.SPACE_XL })

@@ -105,6 +105,32 @@ export class RouteDatabase {
     }
   }
 
+  // 【新增】修改路线（按 id 更新），返回受影响行数
+  async updateRoute(id: number, input: RouteInput): Promise<number> {
+    if (this.store === null) {
+      return -1;
+    }
+    const bucket: relationalStore.ValuesBucket = {
+      'title': input.title,
+      'from_place': input.from,
+      'to_place': input.to,
+      'distance': input.distance,
+      'duration': input.duration,
+      'transport': input.transport,
+      'start_time': input.startTime,
+      'waypoints': input.waypoints
+    };
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('id', id);
+    try {
+      return await this.store.update(bucket, predicates);
+    } catch (err) {
+      const e = err as BusinessError;
+      console.error(`[RouteDB] update failed, code=${e.code}, msg=${e.message}`);
+      return -1;
+    }
+  }
+
   // 安全读取字符串列：NULL 时返回空串，避免 getString(NULL) 抛错
   private safeString(resultSet: relationalStore.ResultSet, column: string): string {
     const idx: number = resultSet.getColumnIndex(column);
@@ -115,7 +141,6 @@ export class RouteDatabase {
       const value: string = resultSet.getString(idx);
       return value;
     } catch (err) {
-      // 旧记录该列为 NULL 时 getString 可能抛错，捕获后返回空串兜底
       return '';
     }
   }
@@ -145,7 +170,6 @@ export class RouteDatabase {
           list.push(item);
         }
       } finally {
-        // 无论正常还是异常，都关闭结果集，避免泄漏
         resultSet.close();
       }
     } catch (err) {
@@ -209,9 +233,9 @@ export class RouteDatabase {
         const item: RouteItem = list[i];
         console.info(
           `第${i + 1}行 | id=${item.id} | 名称=${item.title} | ` +
-          `起点=${item.from} | 终点=${item.to} | ` +
-          `距离=${item.distance} | 时长=${item.duration} | 交通=${item.transport} | ` +
-          `出发=${item.startTime} | 途径=${item.waypoints}`
+            `起点=${item.from} | 终点=${item.to} | ` +
+            `距离=${item.distance} | 时长=${item.duration} | 交通=${item.transport} | ` +
+            `出发=${item.startTime} | 途径=${item.waypoints}`
         );
       }
     }

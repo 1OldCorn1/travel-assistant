@@ -1,6 +1,6 @@
 import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
-import { RouteDatabase, RouteItem } from '../../common/RouteDatabase';
+import { RouteDatabase, RouteItem, RouteInput } from '../../common/RouteDatabase';
 import { common } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 
@@ -25,7 +25,9 @@ export struct RoutePage {
   @State routes: RouteItem[] = [];
   @State showAdd: boolean = false;
   @State isLoading: boolean = true;
-  @State pendingDeleteId: number = -1;   // 【新增】待删除的路线 id
+  @State pendingDeleteId: number = -1;   // 待删除的路线 id
+  @State editingId: number = -1;         // -1 表示新增，否则表示正在编辑的 id
+  @State listVersion: number = 0;        // 列表刷新版本号，强制 ForEach 重建
 
   @State inputTitle: string = '';
   @State inputFrom: string = '';
@@ -53,6 +55,50 @@ export struct RoutePage {
 
   async refresh(): Promise<void> {
     this.routes = await this.db.queryAll();
+    this.listVersion += 1;
+  }
+
+  // 清空表单并打开新增弹窗
+  private openAdd(): void {
+    this.editingId = -1;
+    this.inputTitle = '';
+    this.inputFrom = '';
+    this.inputTo = '';
+    this.inputDistance = '';
+    this.inputDistanceUnit = 'km';
+    this.inputDuration = '';
+    this.inputDurationUnit = '分钟';
+    this.inputTransport = '自驾';
+    this.inputStartTime = this.formatNow();
+    this.inputWaypoints = '';
+    this.showAdd = true;
+  }
+
+  // 把已有路线回填到表单并打开编辑弹窗
+  private openEdit(item: RouteItem): void {
+    this.editingId = item.id;
+    this.inputTitle = item.title;
+    this.inputFrom = item.from;
+    this.inputTo = item.to;
+    const dist: string[] = this.splitValue(item.distance, 'km');
+    this.inputDistance = dist[0];
+    this.inputDistanceUnit = dist[1];
+    const dur: string[] = this.splitValue(item.duration, '分钟');
+    this.inputDuration = dur[0];
+    this.inputDurationUnit = dur[1];
+    this.inputTransport = item.transport !== '' ? item.transport : '自驾';
+    this.inputStartTime = item.startTime !== '' ? item.startTime : this.formatNow();
+    this.inputWaypoints = item.waypoints;
+    this.showAdd = true;
+  }
+
+  // 把 "12 km" 拆成 ["12", "km"]；空值或异常时用默认单位
+  private splitValue(text: string, defaultUnit: string): string[] {
+    const parts: string[] = text.trim().split(' ');
+    if (parts.length >= 2 && parts[0] !== '') {
+      return [parts[0], parts[1]];
+    }
+    return [text.trim(), defaultUnit];
   }
 
   async save(): Promise<void> {
@@ -68,7 +114,7 @@ export struct RoutePage {
     const durationText: string = this.inputDuration.trim() !== ''
       ? this.inputDuration.trim() + ' ' + this.inputDurationUnit
       : '';
-    const rowId: number = await this.db.addRoute({
+    const input: RouteInput = {
       title: this.inputTitle.trim(),
       from: this.inputFrom.trim(),
       to: this.inputTo.trim(),
@@ -77,19 +123,19 @@ export struct RoutePage {
       transport: this.inputTransport,
       startTime: this.inputStartTime.trim(),
       waypoints: this.inputWaypoints.trim()
-    });
-    if (rowId > 0) {
-      promptAction.showToast({ message: '路线保存成功' });
-      this.inputTitle = '';
-      this.inputFrom = '';
-      this.inputTo = '';
-      this.inputDistance = '';
-      this.inputDistanceUnit = 'km';
-      this.inputDuration = '';
-      this.inputDurationUnit = '分钟';
-      this.inputTransport = '自驾';
-      this.inputStartTime = this.formatNow();
-      this.inputWaypoints = '';
+    };
+    let ok: number = -1;
+    if (this.editingId === -1) {
+      ok = await this.db.addRoute(input);
+      console.info(`[RoutePage] addRoute rowId=${ok}`);
+    } else {
+      ok = await this.db.updateRoute(this.editingId, input);
+      console.info(`[RoutePage] updateRoute id=${this.editingId} rows=${ok}`);
+    }
+    if (ok > 0) {
+      promptAction.showToast({
+        message: this.editingId === -1 ? '路线创建成功' : '路线修改成功'
+      });
       this.showAdd = false;
       await this.refresh();
       await this.db.dumpTable();
@@ -98,18 +144,18 @@ export struct RoutePage {
     }
   }
 
-  // 【新增】点 ✕ 先弹确认
+  // 点 ✕ 先弹确认
   private askDelete(id: number): void {
     this.pendingDeleteId = id;
   }
 
-  // 【新增】真正执行删除
+  // 真正执行删除
   async doDelete(id: number): Promise<void> {
     const result: number = await this.db.deleteRoute(id);
     if (result > 0) {
       promptAction.showToast({ message: '路线已删除' });
       await this.refresh();
-      await this.db.dumpTable();   // 删除后打印最新表，方便核对
+      await this.db.dumpTable();
     }
     this.pendingDeleteId = -1;
   }
@@ -141,13 +187,14 @@ export struct RoutePage {
             const min: number = timeResult.minute;
             const hh: string = h < 10 ? '0' + h : h.toString();
             const mm: string = min < 10 ? '0' + min : min.toString();
+            const rawYear: number = dateResult.year === undefined ? now.getFullYear() : dateResult.year;
             const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
             const mon: number = rawMonth + 1;
             const monStr: string = mon < 10 ? '0' + mon : mon.toString();
             const rawDay: number = dateResult.day === undefined ? 1 : dateResult.day;
             const dayStr: string = rawDay < 10 ? '0' + rawDay : rawDay.toString();
             this.inputStartTime =
-              `${dateResult.year}-${monStr}-${dayStr} ${hh}:${mm}`;
+              `${rawYear}-${monStr}-${dayStr} ${hh}:${mm}`;
           }
         });
       }
@@ -191,7 +238,7 @@ export struct RoutePage {
             .fontSize(15)
             .backgroundColor($r('app.color.theme_primary'))
             .padding({ left: AppStyle.SPACE_LG, right: AppStyle.SPACE_LG, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
-            .onClick(() => { this.showAdd = true; })
+            .onClick(() => { this.openAdd(); })
         }
         .width('100%')
         .justifyContent(FlexAlign.End)
@@ -243,7 +290,7 @@ export struct RoutePage {
                   })
                   .justifyContent(FlexAlign.Center)
 
-                  // 【关键】跳转挂在这个内容 Column 上，不再挂整个 Row
+                  // 跳转挂在这个内容 Column 上
                   Column() {
                     Text(item.title)
                       .fontSize(AppStyle.BODY_SIZE)
@@ -268,8 +315,15 @@ export struct RoutePage {
                     });
                   })
 
-                  // 【新增】右侧操作列：删除
+                  // 右侧操作列：编辑 + 删除
                   Column() {
+                    Text('✎')
+                      .fontSize(18)
+                      .fontColor($r('app.color.theme_primary'))
+                      .padding(AppStyle.SPACE_SM)
+                      .onClick(() => {
+                        this.openEdit(item);
+                      })
                     Text('✕')
                       .fontSize(18)
                       .fontColor($r('app.color.text_secondary'))
@@ -290,7 +344,7 @@ export struct RoutePage {
                     .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
                 )
                 .margin({ bottom: AppStyle.SPACE_MD })
-              }, (item: RouteItem) => item.id.toString())
+              }, (item: RouteItem) => item.id.toString() + '_' + this.listVersion.toString())
             }
           }
           .width('100%')
@@ -307,95 +361,101 @@ export struct RoutePage {
       .height('100%')
       .backgroundColor($r('app.color.bg_page'))
 
-      // ===== 新增路线弹窗 =====
+      // ===== 新增/编辑路线弹窗 =====
       if (this.showAdd) {
         Column() {
           Column() {
-            Text('新增路线')
-              .fontSize(AppStyle.TITLE_SIZE)
-              .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.text_primary'))
-              .margin({ bottom: AppStyle.SPACE_LG })
+            Scroll() {
+              Column() {
+                Text(this.editingId === -1 ? '新增路线' : '编辑路线')
+                  .fontSize(AppStyle.TITLE_SIZE)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor($r('app.color.text_primary'))
+                  .margin({ bottom: AppStyle.SPACE_LG })
 
-            TextInput({ placeholder: '路线名称', text: this.inputTitle })
-              .onChange((v: string) => { this.inputTitle = v; })
-            TextInput({ placeholder: '起点', text: this.inputFrom })
-              .onChange((v: string) => { this.inputFrom = v; })
-              .margin({ top: AppStyle.SPACE_MD })
-            TextInput({ placeholder: '终点', text: this.inputTo })
-              .onChange((v: string) => { this.inputTo = v; })
-              .margin({ top: AppStyle.SPACE_MD })
+                TextInput({ placeholder: '路线名称', text: this.inputTitle })
+                  .onChange((v: string) => { this.inputTitle = v; })
+                TextInput({ placeholder: '起点', text: this.inputFrom })
+                  .onChange((v: string) => { this.inputFrom = v; })
+                  .margin({ top: AppStyle.SPACE_MD })
+                TextInput({ placeholder: '终点', text: this.inputTo })
+                  .onChange((v: string) => { this.inputTo = v; })
+                  .margin({ top: AppStyle.SPACE_MD })
 
-            Row() {
-              Text('出发时间')
-                .fontSize(AppStyle.SUB_SIZE)
-                .fontColor($r('app.color.text_secondary'))
-              Blank()
-              Text(this.inputStartTime !== '' ? this.inputStartTime : '点击选择时间')
-                .fontSize(AppStyle.BODY_SIZE)
-                .fontColor($r('app.color.theme_primary'))
-              Text('▾')
-                .fontSize(14)
-                .fontColor($r('app.color.text_secondary'))
-                .margin({ left: AppStyle.SPACE_SM })
+                Row() {
+                  Text('出发时间')
+                    .fontSize(AppStyle.SUB_SIZE)
+                    .fontColor($r('app.color.text_secondary'))
+                  Blank()
+                  Text(this.inputStartTime !== '' ? this.inputStartTime : '点击选择时间')
+                    .fontSize(AppStyle.BODY_SIZE)
+                    .fontColor($r('app.color.theme_primary'))
+                  Text('▾')
+                    .fontSize(14)
+                    .fontColor($r('app.color.text_secondary'))
+                    .margin({ left: AppStyle.SPACE_SM })
+                }
+                .width('100%')
+                .padding(AppStyle.SPACE_MD)
+                .margin({ top: AppStyle.SPACE_MD })
+                .backgroundColor($r('app.color.bg_page'))
+                .borderRadius(AppStyle.RADIUS_SM)
+                .onClick(() => { this.pickStartTime(); })
+
+                this.NumberWithUnit(
+                  '距离', this.inputDistance, this.inputDistanceUnit,
+                  ['km', 'm', '英里'],
+                  (v: string) => { this.inputDistance = v; },
+                  (u: string) => { this.inputDistanceUnit = u; }
+                )
+                this.NumberWithUnit(
+                  '用时', this.inputDuration, this.inputDurationUnit,
+                  ['分钟', '小时'],
+                  (v: string) => { this.inputDuration = v; },
+                  (u: string) => { this.inputDurationUnit = u; }
+                )
+
+                TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
+                  .onChange((v: string) => { this.inputWaypoints = v; })
+                  .margin({ top: AppStyle.SPACE_MD })
+
+                Text('交通方式')
+                  .fontSize(AppStyle.SUB_SIZE)
+                  .fontColor($r('app.color.text_secondary'))
+                  .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
+
+                Row({ space: AppStyle.SPACE_MD }) {
+                  ForEach(['自驾', '打车', '步行', '骑行'], (t: string) => {
+                    Text(t)
+                      .fontSize(13)
+                      .fontColor(this.inputTransport === t
+                        ? $r('app.color.theme_primary')
+                        : $r('app.color.text_secondary'))
+                      .backgroundColor(this.inputTransport === t
+                        ? $r('app.color.theme_primary_light')
+                        : $r('app.color.bg_page'))
+                      .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+                      .borderRadius(AppStyle.RADIUS_PILL)
+                      .onClick(() => { this.inputTransport = t; })
+                  })
+                }
+
+                Row({ space: AppStyle.SPACE_MD }) {
+                  Button('取消')
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.text_secondary'))
+                    .onClick(() => { this.showAdd = false; })
+                  Button(this.editingId === -1 ? '保存' : '修改')
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.theme_primary'))
+                    .onClick(() => { this.save(); })
+                }
+                .width('100%')
+                .margin({ top: AppStyle.SPACE_XL })
+              }
+              .width('100%')
             }
             .width('100%')
-            .padding(AppStyle.SPACE_MD)
-            .margin({ top: AppStyle.SPACE_MD })
-            .backgroundColor($r('app.color.bg_page'))
-            .borderRadius(AppStyle.RADIUS_SM)
-            .onClick(() => { this.pickStartTime(); })
-
-            this.NumberWithUnit(
-              '距离', this.inputDistance, this.inputDistanceUnit,
-              ['km', 'm', '英里'],
-              (v: string) => { this.inputDistance = v; },
-              (u: string) => { this.inputDistanceUnit = u; }
-            )
-            this.NumberWithUnit(
-              '用时', this.inputDuration, this.inputDurationUnit,
-              ['分钟', '小时'],
-              (v: string) => { this.inputDuration = v; },
-              (u: string) => { this.inputDurationUnit = u; }
-            )
-
-            TextInput({ placeholder: '途径地点（用逗号分隔，如 三亚湾,大东海）', text: this.inputWaypoints })
-              .onChange((v: string) => { this.inputWaypoints = v; })
-              .margin({ top: AppStyle.SPACE_MD })
-
-            Text('交通方式')
-              .fontSize(AppStyle.SUB_SIZE)
-              .fontColor($r('app.color.text_secondary'))
-              .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
-
-            Row({ space: AppStyle.SPACE_MD }) {
-              ForEach(['自驾', '打车', '步行', '骑行'], (t: string) => {
-                Text(t)
-                  .fontSize(13)
-                  .fontColor(this.inputTransport === t
-                    ? $r('app.color.theme_primary')
-                    : $r('app.color.text_secondary'))
-                  .backgroundColor(this.inputTransport === t
-                    ? $r('app.color.theme_primary_light')
-                    : $r('app.color.bg_page'))
-                  .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
-                  .borderRadius(AppStyle.RADIUS_PILL)
-                  .onClick(() => { this.inputTransport = t; })
-              })
-            }
-
-            Row({ space: AppStyle.SPACE_MD }) {
-              Button('取消')
-                .layoutWeight(1)
-                .backgroundColor($r('app.color.text_secondary'))
-                .onClick(() => { this.showAdd = false; })
-              Button('保存')
-                .layoutWeight(1)
-                .backgroundColor($r('app.color.theme_primary'))
-                .onClick(() => { this.save(); })
-            }
-            .width('100%')
-            .margin({ top: AppStyle.SPACE_XL })
           }
           .width('88%')
           .padding(AppStyle.DIALOG_PADDING)
@@ -414,7 +474,7 @@ export struct RoutePage {
         .justifyContent(FlexAlign.Center)
       }
 
-      // ===== 【新增】删除确认弹窗 =====
+      // ===== 删除确认弹窗 =====
       if (this.pendingDeleteId >= 0) {
         Column() {
           Column() {

@@ -121,6 +121,29 @@ export class PackingDatabase {
     }
   }
 
+  // 【新增】修改整条物品（名称/分类/数量/备注），返回受影响行数
+  async updateItem(item: PackingItem): Promise<number> {
+    if (this.store === null) {
+      return -1;
+    }
+    const bucket: relationalStore.ValuesBucket = {
+      'name': item.name,
+      'category': item.category,
+      'count': item.count,
+      'checked': item.checked ? 1 : 0,
+      'note': item.note
+    };
+    const predicates = new relationalStore.RdbPredicates(TABLE_NAME);
+    predicates.equalTo('id', item.id);
+    try {
+      return await this.store.update(bucket, predicates);
+    } catch (err) {
+      const e = err as BusinessError;
+      console.error(`[PackingDB] update failed, code=${e.code}, msg=${e.message}`);
+      return -1;
+    }
+  }
+
   // 更新勾选状态
   async updateChecked(id: number, checked: boolean): Promise<number> {
     if (this.store === null) {
