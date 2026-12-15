@@ -2,7 +2,7 @@ import { CommonHeader } from '../../common/CommonHeader';
 import { AppStyle } from '../../common/AppStyle';
 import { PlanDatabase, PlanItem, DayPlan, PlanInput } from '../../common/PlanDatabase';
 import { common } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
+import { promptAction, router } from '@kit.ArkUI';
 
 @Component
 export struct PlanPage {
@@ -156,7 +156,7 @@ export struct PlanPage {
       ok = await this.db.updatePlan(this.editingId, input);
       console.info(`[PlanPage] updatePlan id=${this.editingId} rows=${ok}`);
     }
-    // 关键：必须 > 0 才算真写进去，原来 >= 0 把返回 0 当成功，导致假保存
+    // 必须 > 0 才算真写进去，原来 >= 0 把返回 0 当成功，导致假保存
     if (ok > 0) {
       promptAction.showToast({
         message: this.editingId === -1 ? '计划创建成功' : '计划修改成功'
@@ -242,6 +242,7 @@ export struct PlanPage {
                   .backgroundColor($r('app.color.theme_primary_light'))
                   .justifyContent(FlexAlign.Center)
 
+                  // 内容区：点这里跳详情
                   Column() {
                     Text(item.title)
                       .fontSize(AppStyle.BODY_SIZE)
@@ -263,7 +264,14 @@ export struct PlanPage {
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
                   .padding({ left: AppStyle.SPACE_MD })
+                  .onClick(() => {
+                    router.pushUrl({
+                      url: 'pages/PlanDetailPage',
+                      params: { plan: item }
+                    });
+                  })
 
+                  // 右侧操作列：编辑 + 删除
                   Column() {
                     Text('✎')
                       .fontSize(18)
@@ -291,9 +299,6 @@ export struct PlanPage {
                     .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
                 )
                 .margin({ bottom: AppStyle.SPACE_MD })
-                .onClick(() => {
-                  this.openEdit(item);
-                })
               }, (item: PlanItem) => item.id.toString() + '_' + this.listVersion.toString())
             }
           }
