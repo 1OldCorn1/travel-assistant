@@ -10,8 +10,9 @@ struct PlanDetailPage {
   @State collapsedDays: boolean[] = [];   // 每天卡片是否折叠，false=展开
 
   aboutToAppear(): void {
+    // getParams() 无参数时会返回 undefined，params && 可同时挡住 null 和 undefined
     const params = router.getParams() as Record<string, PlanItem>;
-    if (params !== null && params['plan'] !== undefined) {
+    if (params && params['plan'] !== undefined) {
       // 按出发~返回日期补齐成完整天数（旧数据只有3天也会变7天）
       this.plan = this.rebuildPlan(params['plan']);
     }

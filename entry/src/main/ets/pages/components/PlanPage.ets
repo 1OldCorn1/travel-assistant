@@ -81,6 +81,8 @@ export struct PlanPage {
   @State inputEndDate: string = '';
   @State inputDays: DayPlan[] = [];
   @State inputNote: string = '';
+  @State dayKeys: string[] = [];   // 与 inputDays 一一对应的稳定 key
+  private nextKeyId: number = 1;   // key 自增序号
 
   // ===== 攻略模板导入相关 =====
   @State showTemplatePicker: boolean = false;
@@ -169,6 +171,13 @@ export struct PlanPage {
       next.push({ date: dateStr, content: content });
     }
     this.inputDays = next;
+    // 重建 days 时同步重建稳定 key，保证与 inputDays 一一对应
+    const newKeys: string[] = [];
+    for (let i = 0; i < next.length; i++) {
+      newKeys.push('day_' + this.nextKeyId.toString());
+      this.nextKeyId += 1;
+    }
+    this.dayKeys = newKeys;
   }
 
   // 出行日期选择器
@@ -638,7 +647,7 @@ export struct PlanPage {
                   }
                   .width('100%')
                   .margin({ bottom: AppStyle.SPACE_SM })
-                }, (day: DayPlan, index: number) => index.toString())
+                }, (day: DayPlan, index: number) => this.dayKeys[index])
 
                 Button('＋ 添加一天')
                   .fontSize(13)

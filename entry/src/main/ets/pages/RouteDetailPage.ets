@@ -9,10 +9,29 @@ struct RouteDetailPage {
   @State route: RouteItem | null = null;
 
   aboutToAppear(): void {
+    // getParams() 无参数时会返回 undefined，params && 可同时挡住 null 和 undefined
     const params = router.getParams() as Record<string, RouteItem>;
-    if (params !== null && params['route'] !== undefined) {
+    if (params && params['route'] !== undefined) {
       this.route = params['route'];
     }
+  }
+
+  // 出发时间拆成日期部分（如 2026-12-16）
+  private startDate(): string {
+    if (this.route === null || this.route!.startTime.trim() === '') {
+      return '未设置';
+    }
+    const parts: string[] = this.route!.startTime.trim().split(' ');
+    return parts.length > 0 ? parts[0] : '未设置';
+  }
+
+  // 出发时间拆成时间部分（如 17:17）
+  private startTimeText(): string {
+    if (this.route === null || this.route!.startTime.trim() === '') {
+      return '';
+    }
+    const parts: string[] = this.route!.startTime.trim().split(' ');
+    return parts.length > 1 ? parts[1] : '';
   }
 
   // 途径地点字符串拆成数组
@@ -89,10 +108,15 @@ struct RouteDetailPage {
             Column() {
               Row() {
                 Column() {
-                  Text(this.route!.startTime !== '' ? this.route!.startTime : '未设置')
-                    .fontSize(18)
+                  Text(this.startDate())
+                    .fontSize(16)
                     .fontWeight(FontWeight.Bold)
                     .fontColor($r('app.color.theme_primary'))
+                  Text(this.startTimeText())
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor($r('app.color.theme_primary'))
+                    .margin({ top: 2 })
                   Text('出发时间')
                     .fontSize(12)
                     .fontColor($r('app.color.text_secondary'))
@@ -102,7 +126,7 @@ struct RouteDetailPage {
 
                 Column() {
                   Text(this.route!.duration)
-                    .fontSize(18)
+                    .fontSize(16)
                     .fontWeight(FontWeight.Bold)
                     .fontColor($r('app.color.theme_primary'))
                   Text('预计用时')
@@ -114,7 +138,7 @@ struct RouteDetailPage {
 
                 Column() {
                   Text(this.route!.distance)
-                    .fontSize(18)
+                    .fontSize(16)
                     .fontWeight(FontWeight.Bold)
                     .fontColor($r('app.color.theme_primary'))
                   Text('全程距离')
@@ -207,6 +231,7 @@ struct RouteDetailPage {
                   Column() {
                     Text('途径 · ' + place)
                       .fontSize(AppStyle.BODY_SIZE)
+                      .fontWeight(FontWeight.Bold)
                       .fontColor($r('app.color.text_primary'))
                     Text('第 ' + (idx + 1) + ' 站')
                       .fontSize(12)
