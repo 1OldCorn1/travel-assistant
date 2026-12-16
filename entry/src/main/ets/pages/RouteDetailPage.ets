@@ -64,6 +64,19 @@ struct RouteDetailPage {
                   .fontSize(40)
               }
               .width('100%')
+
+              // 【新增】在地图中查看
+              Button('🗺️ 在地图中查看')
+                .width('100%')
+                .margin({ top: AppStyle.SPACE_MD })
+                .backgroundColor('#22FFFFFF')
+                .fontColor(Color.White)
+                .onClick(() => {
+                  router.pushUrl({
+                    url: 'pages/RouteMapPage',
+                    params: { route: this.route }
+                  });
+                })
             }
             .width('100%')
             .padding(AppStyle.HERO_PADDING)

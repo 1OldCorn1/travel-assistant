@@ -43,11 +43,14 @@ export class PackingDatabase {
       return;
     }
     try {
-      this.store = await relationalStore.getRdbStore(context, STORE_CONFIG);
-      await this.store.executeSql(CREATE_TABLE_SQL);
+      const opened: relationalStore.RdbStore =
+        await relationalStore.getRdbStore(context, STORE_CONFIG);
+      await opened.executeSql(CREATE_TABLE_SQL);
+      this.store = opened;
     } catch (err) {
       const e = err as BusinessError;
       console.error(`[PackingDB] init failed, code=${e.code}, msg=${e.message}`);
+      this.store = null;
     }
   }
 

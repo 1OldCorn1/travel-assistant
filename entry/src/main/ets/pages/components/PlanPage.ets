@@ -19,6 +19,8 @@ export struct PlanPage {
   @State inputEndDate: string = '';
   @State inputDays: DayPlan[] = [];
   @State inputNote: string = '';
+  @State dayKeys: string[] = [];   // 与 inputDays 对应的稳定 key，避免 ForEach 用 index 错行
+  private nextKeyId: number = 1;   // key 自增序号
 
   private db: PlanDatabase = PlanDatabase.getInstance();
 
@@ -86,12 +88,19 @@ export struct PlanPage {
     const newDays: DayPlan[] = this.inputDays.slice();
     newDays.push(day);
     this.inputDays = newDays;
+    const newKeys: string[] = this.dayKeys.slice();
+    newKeys.push('day_' + this.nextKeyId.toString());
+    this.nextKeyId += 1;
+    this.dayKeys = newKeys;
   }
 
   private removeDay(index: number): void {
     const newDays: DayPlan[] = this.inputDays.slice();
     newDays.splice(index, 1);
     this.inputDays = newDays;
+    const newKeys: string[] = this.dayKeys.slice();
+    newKeys.splice(index, 1);
+    this.dayKeys = newKeys;
   }
 
   private updateDayDate(index: number, value: string): void {
@@ -114,6 +123,7 @@ export struct PlanPage {
     this.inputStartDate = this.formatToday();
     this.inputEndDate = this.formatToday();
     this.inputDays = [];
+    this.dayKeys = [];
     this.inputNote = '';
     this.showForm = true;
   }
@@ -125,12 +135,17 @@ export struct PlanPage {
     this.inputDestination = item.destination;
     this.inputStartDate = item.startDate;
     this.inputEndDate = item.endDate;
-    // 深拷贝 days，避免编辑时污染列表里的原对象
+    // 深拷贝 days，避免编辑时污染列表里的原对象；同时生成稳定 key
     const daysCopy: DayPlan[] = [];
-    for (const d of item.days) {
+    const keysCopy: string[] = [];
+    for (let i = 0; i < item.days.length; i++) {
+      const d: DayPlan = item.days[i];
       daysCopy.push({ date: d.date, content: d.content });
+      keysCopy.push('day_' + this.nextKeyId.toString());
+      this.nextKeyId += 1;
     }
     this.inputDays = daysCopy;
+    this.dayKeys = keysCopy;
     this.inputNote = item.note;
     this.showForm = true;
   }
@@ -398,7 +413,7 @@ export struct PlanPage {
                   }
                   .width('100%')
                   .margin({ bottom: AppStyle.SPACE_SM })
-                }, (day: DayPlan, index: number) => index.toString())
+                }, (day: DayPlan, index: number) => this.dayKeys[index])
 
                 Button('＋ 添加一天')
                   .fontSize(13)

@@ -1,5 +1,13 @@
 {
   "color": [
-    { "name": "start_window_background", "value": "#F5F9FF" }
+    { "name": "start_window_background", "value": "#121821" },
+    { "name": "theme_primary", "value": "#4C9DFF" },
+    { "name": "theme_primary_light", "value": "#1E3050" },
+    { "name": "text_primary", "value": "#E8EEF7" },
+    { "name": "text_secondary", "value": "#9FB0C8" },
+    { "name": "bg_page", "value": "#121821" },
+    { "name": "bg_card", "value": "#1E2735" },
+    { "name": "divider", "value": "#334157" },
+    { "name": "mask", "value": "#99000000" }
   ]
 }

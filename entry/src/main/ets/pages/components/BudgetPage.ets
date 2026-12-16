@@ -26,6 +26,7 @@ export struct BudgetPage {
   @State totalBudget: string = '';
   @State amounts: string[] = ['', '', '', '', '', ''];
   @State isLoading: boolean = true;
+  @State showClearConfirm: boolean = false;  // 清空二次确认弹窗
 
   private db: BudgetDatabase = BudgetDatabase.getInstance();
 
@@ -155,7 +156,7 @@ export struct BudgetPage {
       return;
     }
     const rows: number = await this.db.saveBudget(this.totalBudget.trim(), this.amounts);
-    if (rows >= 0) {
+    if (rows > 0) {
       promptAction.showToast({ message: '预算已保存' });
     } else {
       promptAction.showToast({ message: '保存失败，请重试' });
@@ -166,12 +167,14 @@ export struct BudgetPage {
     await this.db.clearBudget();
     this.totalBudget = '';
     this.amounts = ['', '', '', '', '', ''];
+    this.showClearConfirm = false;   // 关掉确认框
     promptAction.showToast({ message: '预算已清空' });
   }
 
   build() {
-    Column() {
-      CommonHeader({ title: '旅行预算' })
+    Stack() {
+      Column() {
+        CommonHeader({ title: '旅行预算' })
 
       Scroll() {
         Column() {
@@ -421,7 +424,7 @@ export struct BudgetPage {
             Button('清空')
               .layoutWeight(1)
               .backgroundColor($r('app.color.text_secondary'))
-              .onClick(() => { this.clear(); })
+              .onClick(() => { this.showClearConfirm = true; })
             Button('保存预算')
               .layoutWeight(2)
               .backgroundColor($r('app.color.theme_primary'))
@@ -440,9 +443,48 @@ export struct BudgetPage {
       }
       .width('100%')
       .layoutWeight(1)
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor($r('app.color.bg_page'))
+
+      // ===== 清空确认弹窗 =====
+      if (this.showClearConfirm) {
+        Column() {
+          Column() {
+            Text('清空预算')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text('确定要清空所有预算数据吗？删除后无法恢复。')
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: AppStyle.SPACE_MD })
+            Row({ space: AppStyle.SPACE_MD }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.showClearConfirm = false; })
+              Button('清空')
+                .layoutWeight(1)
+                .backgroundColor('#E8684A')
+                .onClick(() => { this.clear(); })
+            }
+            .width('100%')
+            .margin({ top: AppStyle.SPACE_XL })
+          }
+          .width('80%')
+          .padding(AppStyle.DIALOG_PADDING)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(AppStyle.RADIUS_LG)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.mask'))
+        .justifyContent(FlexAlign.Center)
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor($r('app.color.bg_page'))
   }
 }

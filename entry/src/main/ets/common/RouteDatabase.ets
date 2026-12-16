@@ -62,22 +62,25 @@ export class RouteDatabase {
       return;
     }
     try {
-      this.store = await relationalStore.getRdbStore(context, STORE_CONFIG);
-      await this.store.executeSql(CREATE_TABLE_SQL);
+      const opened: relationalStore.RdbStore =
+        await relationalStore.getRdbStore(context, STORE_CONFIG);
+      await opened.executeSql(CREATE_TABLE_SQL);
       // 兼容旧表：列已存在时 ALTER 会报错，忽略即可
       try {
-        await this.store.executeSql('ALTER TABLE routes ADD COLUMN start_time TEXT');
+        await opened.executeSql('ALTER TABLE routes ADD COLUMN start_time TEXT');
       } catch (err) {
         // 列已存在，忽略
       }
       try {
-        await this.store.executeSql('ALTER TABLE routes ADD COLUMN waypoints TEXT');
+        await opened.executeSql('ALTER TABLE routes ADD COLUMN waypoints TEXT');
       } catch (err) {
         // 列已存在，忽略
       }
+      this.store = opened;   // 全部成功才提交
     } catch (err) {
       const e = err as BusinessError;
       console.error(`[RouteDB] init failed, code=${e.code}, msg=${e.message}`);
+      this.store = null;     // 失败后仍允许重试
     }
   }
 

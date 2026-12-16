@@ -9,8 +9,9 @@ struct PlanDetailPage {
   @State plan: PlanItem | null = null;
 
   aboutToAppear(): void {
+    // getParams() 无参数时会返回 undefined，params && 可同时挡住 null 和 undefined
     const params = router.getParams() as Record<string, PlanItem>;
-    if (params !== null && params['plan'] !== undefined) {
+    if (params && params['plan'] !== undefined) {
       this.plan = params['plan'];
     }
   }

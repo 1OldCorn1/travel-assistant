@@ -46,7 +46,6 @@ export struct RoutePage {
     const context = getContext(this) as common.UIAbilityContext;
     await this.db.init(context);
     await this.refresh();
-    await this.db.dumpTable();
     this.isLoading = false;
     if (this.inputStartTime === '') {
       this.inputStartTime = this.formatNow();
@@ -138,7 +137,6 @@ export struct RoutePage {
       });
       this.showAdd = false;
       await this.refresh();
-      await this.db.dumpTable();
     } else {
       promptAction.showToast({ message: '保存失败，请重试' });
     }
@@ -155,7 +153,6 @@ export struct RoutePage {
     if (result > 0) {
       promptAction.showToast({ message: '路线已删除' });
       await this.refresh();
-      await this.db.dumpTable();
     }
     this.pendingDeleteId = -1;
   }

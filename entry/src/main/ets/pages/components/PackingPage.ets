@@ -32,6 +32,7 @@ export struct PackingPage {
   @State inputCategory: string = 'doc';
   @State inputCount: string = '1';
   @State inputNote: string = '';
+  @State pendingDeleteId: number = -1;  // 待删除物品 id，-1 表示没有
 
   private db: PackingDatabase = PackingDatabase.getInstance();
 
@@ -223,8 +224,8 @@ export struct PackingPage {
     await this.db.updateChecked(id, newChecked);
   }
 
-  // 删除：同步删数据库
-  async removeItem(id: number): Promise<void> {
+  // 真正执行删除（由确认弹窗调用）
+  async doDelete(id: number): Promise<void> {
     await this.db.deleteItem(id);
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
@@ -233,6 +234,7 @@ export struct PackingPage {
       }
     }
     this.items = next;
+    this.pendingDeleteId = -1;   // 关掉确认框
     promptAction.showToast({ message: '已删除' });
   }
 
@@ -320,7 +322,7 @@ export struct PackingPage {
           .fontSize(16)
           .fontColor($r('app.color.text_secondary'))
           .padding(AppStyle.SPACE_SM)
-          .onClick(() => { this.removeItem(item.id); })
+          .onClick(() => { this.pendingDeleteId = item.id; })
       }
     }
     .width('100%')
@@ -685,6 +687,42 @@ export struct PackingPage {
         .height('100%')
         .backgroundColor($r('app.color.mask'))
         .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
+        .justifyContent(FlexAlign.Center)
+      }
+
+      // ===== 删除确认弹窗 =====
+      if (this.pendingDeleteId >= 0) {
+        Column() {
+          Column() {
+            Text('删除行李')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text('确定要删除这件行李吗？删除后无法恢复。')
+              .fontSize(AppStyle.BODY_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: AppStyle.SPACE_MD })
+            Row({ space: AppStyle.SPACE_MD }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.pendingDeleteId = -1; })
+              Button('删除')
+                .layoutWeight(1)
+                .backgroundColor('#E8684A')
+                .onClick(() => { this.doDelete(this.pendingDeleteId); })
+            }
+            .width('100%')
+            .margin({ top: AppStyle.SPACE_XL })
+          }
+          .width('80%')
+          .padding(AppStyle.DIALOG_PADDING)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(AppStyle.RADIUS_LG)
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.mask'))
         .justifyContent(FlexAlign.Center)
       }
     }
