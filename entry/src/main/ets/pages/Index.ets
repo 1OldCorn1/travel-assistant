@@ -1,77 +1,76 @@
-import { HomePage } from './components/HomePage';
-import { PlanPage } from './components/PlanPage';
-import { RoutePage } from './components/RoutePage';
-import { BudgetPage } from './components/BudgetPage';
-import { PackingPage } from './components/PackingPage';
-import { AppStyle } from '../common/AppStyle';
+import { HomePage } from './components/HomePage'
+import { PlanPage } from './components/PlanPage'
+import { RoutePage } from './components/RoutePage'
+
+interface BottomTabItem {
+  title: string
+  icon: string
+}
 
 @Entry
 @Component
 struct Index {
-  @State currentTabIndex: number = 0;
+  @State currentTabIndex: number = 0
 
-  build() {
-    Tabs({ index: this.currentTabIndex }) {
-      TabContent() {
-        HomePage({
-          onNavigate: (index: number) => {
-            this.currentTabIndex = index;
-          }
-        });
-      }
-      .tabBar(this.TabItemBuilder('首页', 0, '🏠'));
-
-      TabContent() {
-        PlanPage();
-      }
-      .tabBar(this.TabItemBuilder('计划', 1, '🗓️'));
-
-      TabContent() {
-        RoutePage();
-      }
-      .tabBar(this.TabItemBuilder('路线', 2, '🗺️'));
-
-      TabContent() {
-        BudgetPage();
-      }
-      .tabBar(this.TabItemBuilder('预算', 3, '💰'));
-
-      TabContent() {
-        PackingPage();
-      }
-      .tabBar(this.TabItemBuilder('行李', 4, '🧳'));
-    }
-    .barPosition(BarPosition.End)
-    .onChange((index: number) => {
-      this.currentTabIndex = index;
-    })
-    .width('100%')
-    .height('100%')
-    // 【改】原来是 animationDuration(0)，现在打开切换动画
-    .animationDuration(AppStyle.DURATION_NORMAL)
-    .animationMode(AnimationMode.CONTENT_FIRST)
-  }
+  private tabs: BottomTabItem[] = [
+    { title: '首页', icon: '🏠' },
+    { title: '计划', icon: '🗓️' },
+    { title: '路线', icon: '🗺️' }
+  ]
 
   @Builder
-  TabItemBuilder(title: string, index: number, icon: string) {
+  TabBuilder(item: BottomTabItem, index: number) {
     Column() {
-      Text(icon)
-        .fontSize(AppStyle.TAB_ICON_SIZE)
-        .height(28)
-      Text(title)
-        .fontSize(AppStyle.TAB_TEXT_SIZE)
-        // 关键：直接读 @State，状态变化会触发 Builder 重建
-        .fontColor(this.currentTabIndex === index
-          ? $r('app.color.theme_primary')
-          : $r('app.color.text_secondary'))
-        // 【新增】选中变蓝有 180ms 渐变，不再硬跳
-        .animation({ duration: AppStyle.DURATION_FAST, curve: Curve.EaseOut })
-        .margin({ top: AppStyle.SPACE_XS })
+      Text(item.icon)
+        .fontSize(this.currentTabIndex === index ? 23 : 21)
+        .opacity(this.currentTabIndex === index ? 1 : 0.55)
+
+      Text(item.title)
+        .fontSize(12)
+        .fontWeight(this.currentTabIndex === index ? FontWeight.Bold : FontWeight.Normal)
+        .fontColor(this.currentTabIndex === index ? '#0A59F7' : '#8A94A6')
+        .margin({ top: 3 })
     }
     .width('100%')
-    .height(AppStyle.TAB_HEIGHT)
+    .height('100%')
     .justifyContent(FlexAlign.Center)
-    .backgroundColor($r('app.color.bg_card'))
-    .border({ width: { top: 1 }, color: $r('app.color.divider') })
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  build() {
+    Column() {
+      Tabs({ index: this.currentTabIndex }) {
+        TabContent() {
+          HomePage({
+            onNavigate: (target: number) => {
+              if (target >= 0 && target <= 2) {
+                this.currentTabIndex = target
+              }
+            }
+          })
+        }
+        .tabBar(this.TabBuilder(this.tabs[0], 0))
+
+        TabContent() {
+          PlanPage()
+        }
+        .tabBar(this.TabBuilder(this.tabs[1], 1))
+
+        TabContent() {
+          RoutePage()
+        }
+        .tabBar(this.TabBuilder(this.tabs[2], 2))
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .barHeight(62)
+      .onChange((index: number) => {
+        this.currentTabIndex = index
+      })
+      .animation({ duration: 220, curve: Curve.EaseOut })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#F5F9FF')
   }
 }

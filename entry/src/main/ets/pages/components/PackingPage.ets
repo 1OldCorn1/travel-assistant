@@ -22,6 +22,8 @@ const CATEGORIES: PackingCategory[] = [
 
 @Component
 export struct PackingPage {
+  @Prop planId: number = -1;        // -1=全部行程；>=0=某个行程
+  @Prop showHeader: boolean = true; // 内嵌详情页时传 false 隐藏标题栏
   @State items: PackingItem[] = [];
   @State filter: string = 'all';
   @State statusFilter: string = 'all';
@@ -32,7 +34,6 @@ export struct PackingPage {
   @State inputCategory: string = 'doc';
   @State inputCount: string = '1';
   @State inputNote: string = '';
-  @State pendingDeleteId: number = -1;  // 待删除物品 id，-1 表示没有
 
   private db: PackingDatabase = PackingDatabase.getInstance();
 
@@ -44,7 +45,7 @@ export struct PackingPage {
   }
 
   async refresh(): Promise<void> {
-    this.items = await this.db.queryAll();
+    this.items = await this.db.queryAll(this.planId);
   }
 
   private visibleItems(): PackingItem[] {
@@ -147,6 +148,7 @@ export struct PackingPage {
       // 新增
       const item: PackingItem = {
         id: 0,
+        planId: this.planId,
         name: this.inputName.trim(),
         category: this.inputCategory,
         count: count,
@@ -158,22 +160,25 @@ export struct PackingPage {
         promptAction.showToast({ message: '保存失败，请重试' });
         return;
       }
-      item.id = rowId;   // 用数据库生成的 id
+      item.id = rowId;
       const next: PackingItem[] = this.items.slice();
       next.push(item);
       this.items = next;
       promptAction.showToast({ message: '已添加到清单' });
     } else {
-      // 修改：保留原来的勾选状态
+      // 修改：保留原来的勾选状态和归属
       let checked: boolean = false;
+      let oldPlanId: number = -1;
       for (let i = 0; i < this.items.length; i++) {
         if (this.items[i].id === this.editingId) {
           checked = this.items[i].checked;
+          oldPlanId = this.items[i].planId;
           break;
         }
       }
       const changed: PackingItem = {
         id: this.editingId,
+        planId: oldPlanId,
         name: this.inputName.trim(),
         category: this.inputCategory,
         count: count,
@@ -209,6 +214,7 @@ export struct PackingPage {
         newChecked = !it.checked;
         const changed: PackingItem = {
           id: it.id,
+          planId: it.planId,
           name: it.name,
           category: it.category,
           count: it.count,
@@ -224,8 +230,8 @@ export struct PackingPage {
     await this.db.updateChecked(id, newChecked);
   }
 
-  // 真正执行删除（由确认弹窗调用）
-  async doDelete(id: number): Promise<void> {
+  // 删除：同步删数据库
+  async removeItem(id: number): Promise<void> {
     await this.db.deleteItem(id);
     const next: PackingItem[] = [];
     for (let i = 0; i < this.items.length; i++) {
@@ -234,7 +240,6 @@ export struct PackingPage {
       }
     }
     this.items = next;
-    this.pendingDeleteId = -1;   // 关掉确认框
     promptAction.showToast({ message: '已删除' });
   }
 
@@ -309,7 +314,7 @@ export struct PackingPage {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       .padding({ left: AppStyle.SPACE_MD })
-      .onClick(() => { this.openEdit(item); })   // 点内容区进入编辑
+      .onClick(() => { this.openEdit(item); })
 
       // 编辑 + 删除按钮列
       Column() {
@@ -322,7 +327,7 @@ export struct PackingPage {
           .fontSize(16)
           .fontColor($r('app.color.text_secondary'))
           .padding(AppStyle.SPACE_SM)
-          .onClick(() => { this.pendingDeleteId = item.id; })
+          .onClick(() => { this.removeItem(item.id); })
       }
     }
     .width('100%')
@@ -344,7 +349,9 @@ export struct PackingPage {
   build() {
     Stack() {
       Column() {
-        CommonHeader({ title: '行李清单' })
+        if (this.showHeader) {
+          CommonHeader({ title: '行李清单' })
+        }
 
         Scroll() {
           Column() {
@@ -687,42 +694,6 @@ export struct PackingPage {
         .height('100%')
         .backgroundColor($r('app.color.mask'))
         .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
-        .justifyContent(FlexAlign.Center)
-      }
-
-      // ===== 删除确认弹窗 =====
-      if (this.pendingDeleteId >= 0) {
-        Column() {
-          Column() {
-            Text('删除行李')
-              .fontSize(AppStyle.TITLE_SIZE)
-              .fontWeight(FontWeight.Bold)
-              .fontColor($r('app.color.text_primary'))
-            Text('确定要删除这件行李吗？删除后无法恢复。')
-              .fontSize(AppStyle.BODY_SIZE)
-              .fontColor($r('app.color.text_secondary'))
-              .margin({ top: AppStyle.SPACE_MD })
-            Row({ space: AppStyle.SPACE_MD }) {
-              Button('取消')
-                .layoutWeight(1)
-                .backgroundColor($r('app.color.text_secondary'))
-                .onClick(() => { this.pendingDeleteId = -1; })
-              Button('删除')
-                .layoutWeight(1)
-                .backgroundColor('#E8684A')
-                .onClick(() => { this.doDelete(this.pendingDeleteId); })
-            }
-            .width('100%')
-            .margin({ top: AppStyle.SPACE_XL })
-          }
-          .width('80%')
-          .padding(AppStyle.DIALOG_PADDING)
-          .backgroundColor($r('app.color.bg_card'))
-          .borderRadius(AppStyle.RADIUS_LG)
-        }
-        .width('100%')
-        .height('100%')
-        .backgroundColor($r('app.color.mask'))
         .justifyContent(FlexAlign.Center)
       }
     }
