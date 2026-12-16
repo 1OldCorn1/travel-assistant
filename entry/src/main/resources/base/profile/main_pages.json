@@ -2,7 +2,6 @@
   "src": [
     "pages/Index",
     "pages/RouteDetailPage",
-    "pages/PlanDetailPage",
-    "pages/RouteMapPage"
+    "pages/PlanDetailPage"
   ]
 }
