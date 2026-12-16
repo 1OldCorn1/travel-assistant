@@ -1,76 +1,63 @@
-import { HomePage } from './components/HomePage'
-import { PlanPage } from './components/PlanPage'
-import { RoutePage } from './components/RoutePage'
-
-interface BottomTabItem {
-  title: string
-  icon: string
-}
+import { HomePage } from './components/HomePage';
+import { PlanPage } from './components/PlanPage';
+import { RoutePage } from './components/RoutePage';
+import { AppStyle } from '../common/AppStyle';
 
 @Entry
 @Component
 struct Index {
-  @State currentTabIndex: number = 0
-
-  private tabs: BottomTabItem[] = [
-    { title: '首页', icon: '🏠' },
-    { title: '计划', icon: '🗓️' },
-    { title: '路线', icon: '🗺️' }
-  ]
-
-  @Builder
-  TabBuilder(item: BottomTabItem, index: number) {
-    Column() {
-      Text(item.icon)
-        .fontSize(this.currentTabIndex === index ? 23 : 21)
-        .opacity(this.currentTabIndex === index ? 1 : 0.55)
-
-      Text(item.title)
-        .fontSize(12)
-        .fontWeight(this.currentTabIndex === index ? FontWeight.Bold : FontWeight.Normal)
-        .fontColor(this.currentTabIndex === index ? '#0A59F7' : '#8A94A6')
-        .margin({ top: 3 })
-    }
-    .width('100%')
-    .height('100%')
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Center)
-  }
+  @State currentTabIndex: number = 0;
 
   build() {
-    Column() {
-      Tabs({ index: this.currentTabIndex }) {
-        TabContent() {
-          HomePage({
-            onNavigate: (target: number) => {
-              if (target >= 0 && target <= 2) {
-                this.currentTabIndex = target
-              }
-            }
-          })
-        }
-        .tabBar(this.TabBuilder(this.tabs[0], 0))
-
-        TabContent() {
-          PlanPage()
-        }
-        .tabBar(this.TabBuilder(this.tabs[1], 1))
-
-        TabContent() {
-          RoutePage()
-        }
-        .tabBar(this.TabBuilder(this.tabs[2], 2))
+    // barPosition 写进构造参数，直接钉死在底部，不会再跑到上面
+    Tabs({ barPosition: BarPosition.End, index: this.currentTabIndex }) {
+      TabContent() {
+        HomePage({
+          onNavigate: (index: number) => {
+            this.currentTabIndex = index;
+          }
+        });
       }
-      .width('100%')
-      .layoutWeight(1)
-      .barHeight(62)
-      .onChange((index: number) => {
-        this.currentTabIndex = index
-      })
-      .animation({ duration: 220, curve: Curve.EaseOut })
+      .tabBar(this.TabItemBuilder('首页', 0, '🏠'));
+
+      TabContent() {
+        PlanPage();
+      }
+      .tabBar(this.TabItemBuilder('计划', 1, '🗓️'));
+
+      TabContent() {
+        RoutePage();
+      }
+      .tabBar(this.TabItemBuilder('路线', 2, '🗺️'));
     }
+    .onChange((index: number) => {
+      this.currentTabIndex = index;
+    })
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F9FF')
+    .animationDuration(AppStyle.DURATION_NORMAL)
+    .animationMode(AnimationMode.CONTENT_FIRST)
+  }
+
+  @Builder
+  TabItemBuilder(title: string, index: number, icon: string) {
+    Column() {
+      Text(icon)
+        .fontSize(AppStyle.TAB_ICON_SIZE)
+        .height(28)
+      Text(title)
+        .fontSize(AppStyle.TAB_TEXT_SIZE)
+        // 直接读 @State，状态变化会触发 Builder 重建，点击才会变蓝
+        .fontColor(this.currentTabIndex === index
+          ? $r('app.color.theme_primary')
+          : $r('app.color.text_secondary'))
+        .animation({ duration: AppStyle.DURATION_FAST, curve: Curve.EaseOut })
+        .margin({ top: AppStyle.SPACE_XS })
+    }
+    .width('100%')
+    .height(AppStyle.TAB_HEIGHT)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor($r('app.color.bg_card'))
+    .border({ width: { top: 1 }, color: $r('app.color.divider') })
   }
 }

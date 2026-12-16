@@ -5,17 +5,29 @@ interface FeatureItem {
   target: number
 }
 
+interface DestinationPlan {
+  day: string
+  title: string
+  spots: string
+}
+
 interface DestinationItem {
   name: string
   desc: string
   tag: string
   emoji: string
   color: string
+  days: number
+  season: string
+  plans: DestinationPlan[]
 }
 
 @Component
 export struct HomePage {
   onNavigate: (target: number) => void = () => {}
+
+  @State showDestDialog: boolean = false
+  @State selectedDest: DestinationItem | undefined = undefined
 
   private features: FeatureItem[] = [
     {
@@ -38,28 +50,59 @@ export struct HomePage {
       desc: '阳光、沙滩和海岛假期，适合放松身心。',
       tag: '海岛度假',
       emoji: '🏖️',
-      color: '#DFF3FF'
+      color: '#DFF3FF',
+      days: 4,
+      season: '10月 - 次年4月',
+      plans: [
+        { day: '第1天', title: '抵达 · 亚龙湾', spots: '抵达凤凰机场 → 入住亚龙湾 → 亚龙湾沙滩漫步看海' },
+        { day: '第2天', title: '蜈支洲岛一日游', spots: '乘船上岛 → 浮潜体验 → 情人桥 → 海边日落' },
+        { day: '第3天', title: '南山 · 天涯海角', spots: '南山文化旅游区 → 海上观音 → 天涯海角' },
+        { day: '第4天', title: '免税购物 · 返程', spots: '国际免税城 → 第一市场吃海鲜 → 返程' }
+      ]
     },
     {
       name: '云南大理',
       desc: '苍山洱海与古城街巷，适合慢节奏旅行。',
       tag: '慢旅行',
       emoji: '⛰️',
-      color: '#E8F5E9'
+      color: '#E8F5E9',
+      days: 4,
+      season: '3-5月 / 9-11月',
+      plans: [
+        { day: '第1天', title: '抵达 · 大理古城', spots: '抵达大理站 → 入住古城 → 洋人街夜游' },
+        { day: '第2天', title: '洱海环湖', spots: '生态廊道骑行 → 双廊古镇 → 喜洲粑粑' },
+        { day: '第3天', title: '苍山 · 三塔', spots: '苍山索道 → 崇圣寺三塔 → 古城闲逛' },
+        { day: '第4天', title: '艺术区 · 返程', spots: '床单厂艺术区 → 买伴手礼 → 返程' }
+      ]
     },
     {
       name: '福建厦门',
       desc: '海边城市与文艺街区，适合周末短途游。',
       tag: '城市漫游',
       emoji: '🌊',
-      color: '#EDE7F6'
+      color: '#EDE7F6',
+      days: 3,
+      season: '3-5月 / 10-12月',
+      plans: [
+        { day: '第1天', title: '抵达 · 中山路', spots: '抵达厦门北站 → 入住中山路 → 八市夜市' },
+        { day: '第2天', title: '鼓浪屿一日游', spots: '轮渡上岛 → 日光岩 → 菽庄花园 → 返程' },
+        { day: '第3天', title: '环岛路 · 返程', spots: '环岛路骑行 → 曾厝垵 → 沙茶面 → 返程' }
+      ]
     },
     {
       name: '四川成都',
       desc: '美食、熊猫和悠闲生活，适合深度体验。',
       tag: '美食之旅',
       emoji: '🐼',
-      color: '#FFF3E0'
+      color: '#FFF3E0',
+      days: 4,
+      season: '3-6月 / 9-11月',
+      plans: [
+        { day: '第1天', title: '抵达 · 春熙路', spots: '抵达双流机场 → 入住春熙路 → 太古里' },
+        { day: '第2天', title: '熊猫 · 锦里', spots: '大熊猫繁育基地 → 宽窄巷子 → 锦里夜景' },
+        { day: '第3天', title: '都江堰 · 青城山', spots: '都江堰景区 → 青城山 → 晚上吃火锅' },
+        { day: '第4天', title: '武侯祠 · 返程', spots: '武侯祠 → 人民公园喝茶 → 返程' }
+      ]
     }
   ]
 
@@ -152,12 +195,7 @@ export struct HomePage {
     .margin({ bottom: 12 })
     .backgroundColor('#FFFFFF')
     .borderRadius(18)
-    .shadow({
-      radius: 12,
-      color: '#140A59F7',
-      offsetX: 0,
-      offsetY: 4
-    })
+    .shadow({ radius: 12, color: '#140A59F7', offsetX: 0, offsetY: 4 })
     .onClick(() => {
       this.goFeature(item)
     })
@@ -208,11 +246,161 @@ export struct HomePage {
     .margin({ bottom: 12 })
     .backgroundColor('#FFFFFF')
     .borderRadius(18)
-    .shadow({
-      radius: 12,
-      color: '#120A59F7',
-      offsetX: 0,
-      offsetY: 4
+    .shadow({ radius: 12, color: '#120A59F7', offsetX: 0, offsetY: 4 })
+    .onClick(() => {
+      this.selectedDest = item
+      this.showDestDialog = true
+    })
+  }
+
+  @Builder
+  DestDialogContent(item: DestinationItem) {
+    Column() {
+      Column() {
+        Row() {
+          Stack() {
+            Text(item.emoji)
+              .fontSize(32)
+          }
+          .width(56)
+          .height(56)
+          .borderRadius(14)
+          .backgroundColor(item.color)
+
+          Column() {
+            Text(item.name)
+              .fontSize(19)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#182B49')
+            Text(item.tag)
+              .fontSize(12)
+              .fontColor('#0A59F7')
+              .margin({ top: 4 })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+          .margin({ left: 12 })
+
+          Text('✕')
+            .fontSize(18)
+            .fontColor('#8A94A6')
+            .onClick(() => {
+              this.showDestDialog = false
+            })
+        }
+        .width('100%')
+
+        Text(item.desc)
+          .fontSize(13)
+          .fontColor('#6B7A90')
+          .width('100%')
+          .margin({ top: 12 })
+
+        Row({ space: 10 }) {
+          Text('🗓 建议 ' + item.days + ' 天')
+            .fontSize(12)
+            .fontColor('#0A59F7')
+            .backgroundColor('#EAF2FF')
+            .borderRadius(12)
+            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+
+          Text('🌤 最佳 ' + item.season)
+            .fontSize(12)
+            .fontColor('#0A59F7')
+            .backgroundColor('#EAF2FF')
+            .borderRadius(12)
+            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+        }
+        .width('100%')
+        .margin({ top: 10 })
+
+        Text('推荐行程')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#182B49')
+          .width('100%')
+          .margin({ top: 18, bottom: 8 })
+
+        Scroll() {
+          Column() {
+            ForEach(
+              item.plans,
+              (p: DestinationPlan) => {
+                Row({ space: 12 }) {
+                  Text(p.day)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor('#FFFFFF')
+                    .backgroundColor('#0A59F7')
+                    .borderRadius(16)
+                    .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+
+                  Column() {
+                    Text(p.title)
+                      .fontSize(14)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor('#182B49')
+                    Text(p.spots)
+                      .fontSize(12)
+                      .fontColor('#6B7A90')
+                      .margin({ top: 4 })
+                      .lineHeight(18)
+                  }
+                  .layoutWeight(1)
+                  .alignItems(HorizontalAlign.Start)
+                }
+                .width('100%')
+                .padding(12)
+                .backgroundColor('#F5F9FF')
+                .borderRadius(14)
+                .margin({ bottom: 10 })
+              },
+              (p: DestinationPlan) => p.day
+            )
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .height(240)
+        .scrollBar(BarState.Off)
+
+        Row({ space: 12 }) {
+          Button('关闭')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(15)
+            .backgroundColor('#EAF2FF')
+            .fontColor('#0A59F7')
+            .onClick(() => {
+              this.showDestDialog = false
+            })
+
+          Button('去制定计划')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(15)
+            .backgroundColor('#0A59F7')
+            .fontColor('#FFFFFF')
+            .onClick(() => {
+              this.showDestDialog = false
+              this.onNavigate(1)
+            })
+        }
+        .width('100%')
+        .margin({ top: 16 })
+      }
+      .width('86%')
+      .padding(20)
+      .backgroundColor('#FFFFFF')
+      .borderRadius(20)
+      .shadow({ radius: 24, color: '#330A59F7', offsetX: 0, offsetY: 10 })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#99000000')
+    .justifyContent(FlexAlign.Center)
+    .onClick(() => {
+      this.showDestDialog = false
     })
   }
 
@@ -221,73 +409,76 @@ export struct HomePage {
   }
 
   build() {
-    Scroll() {
-      Column() {
-        this.Header()
-
+    Stack() {
+      Scroll() {
         Column() {
-          Row() {
-            Column() {
-              Text('探索你的下一段旅程')
-                .fontSize(18)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#182B49')
+          this.Header()
 
-              Text('从计划到路线，把出行安排得更轻松')
+          Column() {
+            Row() {
+              Column() {
+                Text('探索你的下一段旅程')
+                  .fontSize(18)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#182B49')
+
+                Text('从计划到路线，把出行安排得更轻松')
+                  .fontSize(12)
+                  .fontColor('#8A94A6')
+                  .margin({ top: 5 })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+
+              Text('TRAVEL')
                 .fontSize(12)
-                .fontColor('#8A94A6')
-                .margin({ top: 5 })
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#0A59F7')
             }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
+            .width('100%')
+            .margin({ top: 20 })
 
-            Text('TRAVEL')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor('#0A59F7')
-          }
-          .width('100%')
-          .margin({ top: 20 })
+            this.SectionTitle('功能入口', '常用功能')
 
-          this.SectionTitle('功能入口', '常用功能')
+            Flex({
+              wrap: FlexWrap.Wrap,
+              justifyContent: FlexAlign.SpaceBetween
+            }) {
+              ForEach(
+                this.features,
+                (item: FeatureItem) => {
+                  this.FeatureCard(item)
+                },
+                (item: FeatureItem) => item.title
+              )
+            }
+            .width('100%')
 
-          Flex({
-            wrap: FlexWrap.Wrap,
-            justifyContent: FlexAlign.SpaceBetween
-          }) {
+            this.SectionTitle('推荐目的地', '点击查看详情')
+
             ForEach(
-              this.features,
-              (item: FeatureItem) => {
-                this.FeatureCard(item)
+              this.destinations,
+              (item: DestinationItem) => {
+                this.DestinationCard(item)
               },
-              (item: FeatureItem) => item.title
+              (item: DestinationItem) => item.name
             )
           }
           .width('100%')
-
-          this.SectionTitle('推荐目的地', '灵感推荐')
-
-          ForEach(
-            this.destinations,
-            (item: DestinationItem) => {
-              this.DestinationCard(item)
-            },
-            (item: DestinationItem) => item.name
-          )
+          .padding({ left: 16, right: 16, top: 0, bottom: 28 })
         }
         .width('100%')
-        .padding({
-          left: 16,
-          right: 16,
-          top: 0,
-          bottom: 28
-        })
       }
       .width('100%')
+      .height('100%')
+      .scrollBar(BarState.Off)
+      .backgroundColor('#F5F9FF')
+
+      if (this.showDestDialog && this.selectedDest !== undefined) {
+        this.DestDialogContent(this.selectedDest)
+      }
     }
     .width('100%')
     .height('100%')
-    .scrollBar(BarState.Off)
-    .backgroundColor('#F5F9FF')
   }
 }
