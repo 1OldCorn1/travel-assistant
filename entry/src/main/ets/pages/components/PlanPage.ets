@@ -4,6 +4,68 @@ import { PlanDatabase, PlanItem, DayPlan, PlanInput } from '../../common/PlanDat
 import { common } from '@kit.AbilityKit';
 import { promptAction, router } from '@kit.ArkUI';
 
+// ===== 内置攻略模板 =====
+interface TravelTemplate {
+  name: string;          // 模板名
+  destination: string;   // 目的地
+  days: string[];        // 每天的安排（地点用逗号分隔）
+}
+
+const TEMPLATES: TravelTemplate[] = [
+  {
+    name: '北海道 6 日游',
+    destination: '北海道',
+    days: [
+      '新千岁机场,札幌,大通公园,狸小路商店街',
+      '小樽运河,堺町通,北一硝子,天狗山夜景',
+      '旭山动物园,美瑛青池,富良野花田',
+      '登别地狱谷,温泉街,伊达时代村',
+      '函馆山夜景,金森红砖仓库,函馆朝市',
+      '札幌,北海道神宫,白色恋人公园'
+    ]
+  },
+  {
+    name: '三亚 5 日游',
+    destination: '三亚',
+    days: [
+      '三亚湾,椰梦长廊,第一市场',
+      '亚龙湾,热带天堂森林公园',
+      '蜈支洲岛,情人桥,潜水',
+      '大东海,鹿回头风景区',
+      '南山文化旅游区,天涯海角'
+    ]
+  },
+  {
+    name: '北京 4 日游',
+    destination: '北京',
+    days: [
+      '天安门,故宫,景山公园,王府井',
+      '长城,十三陵,奥林匹克公园',
+      '颐和园,圆明园,北京大学',
+      '天坛,前门大街,什刹海'
+    ]
+  },
+  {
+    name: '厦门 3 日游',
+    destination: '厦门',
+    days: [
+      '鼓浪屿,日光岩,菽庄花园',
+      '南普陀寺,厦门大学,沙坡尾',
+      '环岛路,曾厝垵,集美学村'
+    ]
+  },
+  {
+    name: '成都 4 日游',
+    destination: '成都',
+    days: [
+      '宽窄巷子,人民公园,锦里',
+      '大熊猫繁育研究基地,文殊院',
+      '都江堰,青城山',
+      '武侯祠,杜甫草堂,春熙路'
+    ]
+  }
+];
+
 @Component
 export struct PlanPage {
   @State plans: PlanItem[] = [];
@@ -19,6 +81,11 @@ export struct PlanPage {
   @State inputEndDate: string = '';
   @State inputDays: DayPlan[] = [];
   @State inputNote: string = '';
+
+  // ===== 攻略模板导入相关 =====
+  @State showTemplatePicker: boolean = false;
+  @State selectedTemplateIndex: number = -1;
+  @State templateStartDate: string = '';
 
   private db: PlanDatabase = PlanDatabase.getInstance();
 
@@ -47,7 +114,6 @@ export struct PlanPage {
     return this.formatDate(new Date());
   }
 
-  // 日期字符串 -> Date（本地时区，避免 toISOString 的 UTC 偏差）
   private parseDate(dateStr: string): Date {
     const parts: string[] = dateStr.split('-');
     if (parts.length !== 3) {
@@ -56,7 +122,6 @@ export struct PlanPage {
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   }
 
-  // 给日期字符串加 N 天，返回 yyyy-MM-dd
   private addDays(base: string, n: number): string {
     if (base === '') {
       return base;
@@ -66,7 +131,6 @@ export struct PlanPage {
     return this.formatDate(d);
   }
 
-  // start ~ end 相差天数（含首尾）：12-09 到 12-15 = 7
   private dayCount(start: string, end: string): number {
     if (start === '' || end === '') {
       return 0;
@@ -74,19 +138,13 @@ export struct PlanPage {
     const s: Date = this.parseDate(start);
     const e: Date = this.parseDate(end);
     const diff: number = Math.round((e.getTime() - s.getTime()) / 86400000);
-    if (diff < 0) {
-      return 0;   // 返回日期早于出发日期，视为 0 天，后面会兜底成 1 天
-    }
-    return diff + 1;
+    return diff < 0 ? 0 : diff + 1;
   }
 
-  // 【核心】按出发/返回日期自动生成连续的所有天
-  // 同一天已有内容会保留，缺失的填空字符串（详情页显示"添加"）
+  // 按出发/返回日期自动生成连续的所有天
   private syncDaysToDateRange(): void {
     let start: string = this.inputStartDate;
     let end: string = this.inputEndDate;
-
-    // 没选日期时兜底为今天
     if (start === '') {
       start = this.formatToday();
       this.inputStartDate = start;
@@ -95,11 +153,8 @@ export struct PlanPage {
       end = start;
       this.inputEndDate = end;
     }
-
     const total: number = this.dayCount(start, end);
     const count: number = total > 0 ? total : 1;
-
-    // 先按日期把旧内容存起来（key = yyyy-MM-dd）
     const oldContent: Map<string, string> = new Map<string, string>();
     for (let i = 0; i < this.inputDays.length; i++) {
       const old: DayPlan = this.inputDays[i];
@@ -107,8 +162,6 @@ export struct PlanPage {
         oldContent.set(old.date, old.content);
       }
     }
-
-    // 重新生成连续天数
     const next: DayPlan[] = [];
     for (let i = 0; i < count; i++) {
       const dateStr: string = this.addDays(start, i);
@@ -128,27 +181,85 @@ export struct PlanPage {
       onAccept: (dateResult: DatePickerResult) => {
         const y: number = dateResult.year;
         const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
-        const m: number = rawMonth + 1;   // month 是 0~11，需 +1
+        const m: number = rawMonth + 1;
         const d: number = dateResult.day;
         const mm: string = m < 10 ? '0' + m : m.toString();
         const dd: string = d < 10 ? '0' + d : d.toString();
         const dateStr: string = `${y}-${mm}-${dd}`;
         if (isStart) {
           this.inputStartDate = dateStr;
-          // 出发日期晚于返回日期时，返回日期跟着顺延到同一天
           if (this.inputEndDate === '' || this.inputEndDate < dateStr) {
             this.inputEndDate = dateStr;
           }
         } else {
           this.inputEndDate = dateStr;
         }
-        // 选完日期就按日期范围铺满所有天
         this.syncDaysToDateRange();
       }
     });
   }
 
-  // 统计当天安排里的地点数：按常见分隔符切分，去掉空项
+  // 模板导入的出发日期选择器
+  private pickTemplateDate(): void {
+    const now: Date = new Date();
+    DatePickerDialog.show({
+      start: new Date(now.getFullYear(), 0, 1),
+      end: new Date(now.getFullYear() + 2, 11, 31),
+      selected: now,
+      onAccept: (dateResult: DatePickerResult) => {
+        const y: number = dateResult.year;
+        const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
+        const m: number = rawMonth + 1;
+        const d: number = dateResult.day;
+        const mm: string = m < 10 ? '0' + m : m.toString();
+        const dd: string = d < 10 ? '0' + d : d.toString();
+        this.templateStartDate = `${y}-${mm}-${dd}`;
+      }
+    });
+  }
+
+  // ===== 打开模板选择弹窗 =====
+  private openTemplatePicker(): void {
+    this.selectedTemplateIndex = -1;
+    this.templateStartDate = this.formatToday();
+    this.showTemplatePicker = true;
+  }
+
+  // ===== 一键导入模板 -> 生成计划写库 =====
+  async importTemplate(): Promise<void> {
+    if (this.selectedTemplateIndex < 0 || this.selectedTemplateIndex >= TEMPLATES.length) {
+      promptAction.showToast({ message: '请先选择一个攻略模板' });
+      return;
+    }
+    const tpl: TravelTemplate = TEMPLATES[this.selectedTemplateIndex];
+    const start: string = this.templateStartDate !== '' ? this.templateStartDate : this.formatToday();
+    const end: string = this.addDays(start, tpl.days.length - 1);
+
+    const days: DayPlan[] = [];
+    for (let i = 0; i < tpl.days.length; i++) {
+      days.push({ date: this.addDays(start, i), content: tpl.days[i] });
+    }
+
+    const input: PlanInput = {
+      title: tpl.name,
+      destination: tpl.destination,
+      startDate: start,
+      endDate: end,
+      daysJson: JSON.stringify(days),
+      note: '由攻略模板一键导入，可自由修改'
+    };
+
+    const rowId: number = await this.db.addPlan(input);
+    console.info(`[PlanPage] importTemplate addPlan rowId=${rowId}`);
+    if (rowId > 0) {
+      promptAction.showToast({ message: '已导入「' + tpl.name + '」' });
+      this.showTemplatePicker = false;
+      await this.refresh();
+    } else {
+      promptAction.showToast({ message: '导入失败，请重试' });
+    }
+  }
+
   private spotCount(content: string): number {
     const trimmed: string = content.trim();
     if (trimmed === '') {
@@ -175,7 +286,6 @@ export struct PlanPage {
     return count;
   }
 
-  // 加一天 = 返回日期 +1 天，然后重新铺满
   private addDay(): void {
     if (this.inputEndDate === '') {
       this.inputEndDate = this.formatToday();
@@ -184,7 +294,6 @@ export struct PlanPage {
     this.syncDaysToDateRange();
   }
 
-  // 删一天 = 返回日期 -1 天，然后重新铺满（至少留 1 天）
   private removeDay(index: number): void {
     const total: number = this.dayCount(this.inputStartDate, this.inputEndDate);
     if (total <= 1) {
@@ -196,7 +305,6 @@ export struct PlanPage {
     promptAction.showToast({ message: '已删除一天，安排已重新生成' });
   }
 
-  // 改某天日期：把该天当作新的起点，后续按新日期顺延
   private updateDayDate(index: number, value: string): void {
     if (value === '' || value.length !== 10) {
       return;
@@ -210,7 +318,6 @@ export struct PlanPage {
       };
     }
     this.inputDays = newDays;
-    // 同步出发/返回日期，与天数保持一致
     this.inputStartDate = newDays[0].date;
     this.inputEndDate = newDays[newDays.length - 1].date;
   }
@@ -221,7 +328,6 @@ export struct PlanPage {
     this.inputDays = newDays;
   }
 
-  // 打开新增表单：默认今天~今天（1 天）
   private openAdd(): void {
     this.editingId = -1;
     this.inputTitle = '';
@@ -234,20 +340,17 @@ export struct PlanPage {
     this.showForm = true;
   }
 
-  // 打开编辑表单：把已有计划填回去，并按日期范围补齐天数
   private openEdit(item: PlanItem): void {
     this.editingId = item.id;
     this.inputTitle = item.title;
     this.inputDestination = item.destination;
     this.inputStartDate = item.startDate;
     this.inputEndDate = item.endDate;
-    // 深拷贝 days，避免编辑时污染列表里的原对象
     const daysCopy: DayPlan[] = [];
     for (const d of item.days) {
       daysCopy.push({ date: d.date, content: d.content });
     }
     this.inputDays = daysCopy;
-    // 旧数据按日期范围补齐：12-09~12-15 会自动变成 7 天
     this.syncDaysToDateRange();
     this.inputNote = item.note;
     this.showForm = true;
@@ -258,10 +361,7 @@ export struct PlanPage {
       promptAction.showToast({ message: '请填写计划名称和目的地' });
       return;
     }
-
-    // 保存前兜底重排：保证 days 天数 = 出发~返回日期跨度，修复旧数据
     this.syncDaysToDateRange();
-
     const input: PlanInput = {
       title: this.inputTitle.trim(),
       destination: this.inputDestination.trim(),
@@ -270,7 +370,6 @@ export struct PlanPage {
       daysJson: JSON.stringify(this.inputDays),
       note: this.inputNote.trim()
     };
-
     let ok: number = -1;
     if (this.editingId === -1) {
       ok = await this.db.addPlan(input);
@@ -279,7 +378,6 @@ export struct PlanPage {
       ok = await this.db.updatePlan(this.editingId, input);
       console.info(`[PlanPage] updatePlan id=${this.editingId} rows=${ok}`);
     }
-
     if (ok > 0) {
       let crowded: number = 0;
       for (let i = 0; i < this.inputDays.length; i++) {
@@ -299,12 +397,10 @@ export struct PlanPage {
     }
   }
 
-  // 点 ✕ 先弹出确认框，不直接删
   private askDelete(id: number): void {
     this.pendingDeleteId = id;
   }
 
-  // 真正执行删除
   async doDelete(id: number): Promise<void> {
     const result: number = await this.db.deletePlan(id);
     if (result > 0) {
@@ -320,14 +416,18 @@ export struct PlanPage {
       Column() {
         CommonHeader({ title: '旅行计划' })
 
-        Row() {
+        Row({ space: AppStyle.SPACE_SM }) {
+          Button('📋 一键抄作业')
+            .fontSize(13)
+            .backgroundColor($r('app.color.theme_primary_light'))
+            .fontColor($r('app.color.theme_primary'))
+            .padding({ left: AppStyle.SPACE_MD, right: AppStyle.SPACE_MD, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
+            .onClick(() => { this.openTemplatePicker(); })
           Button('＋ 新增计划')
             .fontSize(15)
             .backgroundColor($r('app.color.theme_primary'))
             .padding({ left: AppStyle.SPACE_LG, right: AppStyle.SPACE_LG, top: AppStyle.SPACE_SM, bottom: AppStyle.SPACE_SM })
-            .onClick(() => {
-              this.openAdd();
-            })
+            .onClick(() => { this.openAdd(); })
         }
         .width('100%')
         .justifyContent(FlexAlign.End)
@@ -352,7 +452,7 @@ export struct PlanPage {
               Column() {
                 Text('🗓️')
                   .fontSize(48)
-                Text('暂无计划，点击上方「新增计划」开始安排')
+                Text('暂无计划，点击上方「新增计划」或「一键抄作业」开始')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
                   .margin({ top: AppStyle.SPACE_MD })
@@ -373,7 +473,6 @@ export struct PlanPage {
                   .backgroundColor($r('app.color.theme_primary_light'))
                   .justifyContent(FlexAlign.Center)
 
-                  // 内容区：点这里跳详情
                   Column() {
                     Text(item.title)
                       .fontSize(AppStyle.BODY_SIZE)
@@ -402,22 +501,17 @@ export struct PlanPage {
                     });
                   })
 
-                  // 右侧操作列：编辑 + 删除
                   Column() {
                     Text('✎')
                       .fontSize(18)
                       .fontColor($r('app.color.theme_primary'))
                       .padding(AppStyle.SPACE_SM)
-                      .onClick(() => {
-                        this.openEdit(item);
-                      })
+                      .onClick(() => { this.openEdit(item); })
                     Text('✕')
                       .fontSize(18)
                       .fontColor($r('app.color.text_secondary'))
                       .padding(AppStyle.SPACE_SM)
-                      .onClick(() => {
-                        this.askDelete(item.id);
-                      })
+                      .onClick(() => { this.askDelete(item.id); })
                   }
                 }
                 .width('100%')
@@ -505,7 +599,6 @@ export struct PlanPage {
                 .borderRadius(AppStyle.RADIUS_SM)
                 .onClick(() => { this.pickDate(false); })
 
-                // 天数提示：选完日期自动铺满
                 Text('已按出行日期生成 ' + this.inputDays.length + ' 天安排，未填写的显示为"添加"')
                   .fontSize(11)
                   .fontColor($r('app.color.theme_primary'))
@@ -535,7 +628,6 @@ export struct PlanPage {
                         .onClick(() => { this.removeDay(index); })
                     }
                     .width('100%')
-
                     if (this.spotCount(day.content) > 4) {
                       Text('⚠ 当天 ' + this.spotCount(day.content) + ' 个地点，安排偏多，建议拆分')
                         .fontSize(11)
@@ -575,6 +667,113 @@ export struct PlanPage {
               .width('100%')
             }
             .width('100%')
+          }
+          .width('90%')
+          .constraintSize({ maxHeight: '85%' })
+          .padding(AppStyle.DIALOG_PADDING)
+          .backgroundColor($r('app.color.bg_card'))
+          .borderRadius(AppStyle.RADIUS_LG)
+          .transition(
+            TransitionEffect.OPACITY
+              .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+              .animation({ duration: AppStyle.DURATION_NORMAL, curve: Curve.EaseOut })
+          )
+        }
+        .width('100%')
+        .height('100%')
+        .backgroundColor($r('app.color.mask'))
+        .transition(TransitionEffect.OPACITY.animation({ duration: AppStyle.DURATION_FAST }))
+        .justifyContent(FlexAlign.Center)
+      }
+
+      // ===== 攻略模板选择弹窗 =====
+      if (this.showTemplatePicker) {
+        Column() {
+          Column() {
+            Text('📋 一键抄作业')
+              .fontSize(AppStyle.TITLE_SIZE)
+              .fontWeight(FontWeight.Bold)
+              .fontColor($r('app.color.text_primary'))
+            Text('选一套攻略，自动生成完整行程')
+              .fontSize(AppStyle.SUB_SIZE)
+              .fontColor($r('app.color.text_secondary'))
+              .margin({ top: 4, bottom: AppStyle.SPACE_MD })
+
+            Scroll() {
+              Column() {
+                ForEach(TEMPLATES, (tpl: TravelTemplate, idx: number) => {
+                  Column() {
+                    Row() {
+                      Text(tpl.name)
+                        .fontSize(15)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor($r('app.color.text_primary'))
+                        .layoutWeight(1)
+                      Text(tpl.days.length.toString() + ' 天')
+                        .fontSize(12)
+                        .fontColor($r('app.color.theme_primary'))
+                    }
+                    .width('100%')
+                    Text('📍 ' + tpl.destination)
+                      .fontSize(12)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 4 })
+                    Text('第1天：' + tpl.days[0])
+                      .fontSize(11)
+                      .fontColor($r('app.color.text_secondary'))
+                      .margin({ top: 6 })
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
+                  .width('100%')
+                  .padding(AppStyle.SPACE_MD)
+                  .margin({ bottom: AppStyle.SPACE_SM })
+                  .backgroundColor(this.selectedTemplateIndex === idx
+                    ? $r('app.color.theme_primary_light') : $r('app.color.bg_page'))
+                  .borderRadius(AppStyle.RADIUS_SM)
+                  .borderWidth(this.selectedTemplateIndex === idx ? 2 : 1)
+                  .borderColor(this.selectedTemplateIndex === idx
+                    ? $r('app.color.theme_primary') : $r('app.color.divider'))
+                  .onClick(() => { this.selectedTemplateIndex = idx; })
+                }, (tpl: TravelTemplate, idx: number) => idx.toString())
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .constraintSize({ maxHeight: '46%' })
+
+            Row() {
+              Text('出发日期')
+                .fontSize(AppStyle.SUB_SIZE)
+                .fontColor($r('app.color.text_secondary'))
+              Blank()
+              Text(this.templateStartDate !== '' ? this.templateStartDate : '点击选择')
+                .fontSize(AppStyle.BODY_SIZE)
+                .fontColor($r('app.color.theme_primary'))
+              Text('▾')
+                .fontSize(14)
+                .fontColor($r('app.color.text_secondary'))
+                .margin({ left: AppStyle.SPACE_SM })
+            }
+            .width('100%')
+            .padding(AppStyle.SPACE_MD)
+            .margin({ top: AppStyle.SPACE_MD })
+            .backgroundColor($r('app.color.bg_page'))
+            .borderRadius(AppStyle.RADIUS_SM)
+            .onClick(() => { this.pickTemplateDate(); })
+
+            Row({ space: AppStyle.SPACE_MD }) {
+              Button('取消')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.text_secondary'))
+                .onClick(() => { this.showTemplatePicker = false; })
+              Button('导入生成计划')
+                .layoutWeight(1)
+                .backgroundColor($r('app.color.theme_primary'))
+                .onClick(() => { this.importTemplate(); })
+            }
+            .width('100%')
+            .margin({ top: AppStyle.SPACE_LG })
           }
           .width('90%')
           .constraintSize({ maxHeight: '85%' })
