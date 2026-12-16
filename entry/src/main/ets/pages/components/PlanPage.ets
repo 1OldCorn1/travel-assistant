@@ -9,7 +9,7 @@ export struct PlanPage {
   @State plans: PlanItem[] = [];
   @State isLoading: boolean = true;
   @State showForm: boolean = false;
-  @State editingId: number = -1;   // -1 表示新增，否则表示正在编辑的 id
+  @State editingId: number = -1;        // -1 表示新增，否则表示正在编辑的 id
   @State pendingDeleteId: number = -1;  // 待删除的计划 id，-1 表示没有
   @State listVersion: number = 0;       // 列表刷新版本号，强制 ForEach 重建
 
@@ -19,8 +19,6 @@ export struct PlanPage {
   @State inputEndDate: string = '';
   @State inputDays: DayPlan[] = [];
   @State inputNote: string = '';
-  @State dayKeys: string[] = [];   // 与 inputDays 对应的稳定 key，避免 ForEach 用 index 错行
-  private nextKeyId: number = 1;   // key 自增序号
 
   private db: PlanDatabase = PlanDatabase.getInstance();
 
@@ -33,7 +31,7 @@ export struct PlanPage {
 
   async refresh(): Promise<void> {
     this.plans = await this.db.queryAll();
-    this.listVersion += 1;   // key 变化 -> 列表重建，文本一定重绘
+    this.listVersion += 1;
   }
 
   private formatDate(d: Date): string {
@@ -49,6 +47,77 @@ export struct PlanPage {
     return this.formatDate(new Date());
   }
 
+  // 日期字符串 -> Date（本地时区，避免 toISOString 的 UTC 偏差）
+  private parseDate(dateStr: string): Date {
+    const parts: string[] = dateStr.split('-');
+    if (parts.length !== 3) {
+      return new Date();
+    }
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+
+  // 给日期字符串加 N 天，返回 yyyy-MM-dd
+  private addDays(base: string, n: number): string {
+    if (base === '') {
+      return base;
+    }
+    const d: Date = this.parseDate(base);
+    d.setDate(d.getDate() + n);
+    return this.formatDate(d);
+  }
+
+  // start ~ end 相差天数（含首尾）：12-09 到 12-15 = 7
+  private dayCount(start: string, end: string): number {
+    if (start === '' || end === '') {
+      return 0;
+    }
+    const s: Date = this.parseDate(start);
+    const e: Date = this.parseDate(end);
+    const diff: number = Math.round((e.getTime() - s.getTime()) / 86400000);
+    if (diff < 0) {
+      return 0;   // 返回日期早于出发日期，视为 0 天，后面会兜底成 1 天
+    }
+    return diff + 1;
+  }
+
+  // 【核心】按出发/返回日期自动生成连续的所有天
+  // 同一天已有内容会保留，缺失的填空字符串（详情页显示"添加"）
+  private syncDaysToDateRange(): void {
+    let start: string = this.inputStartDate;
+    let end: string = this.inputEndDate;
+
+    // 没选日期时兜底为今天
+    if (start === '') {
+      start = this.formatToday();
+      this.inputStartDate = start;
+    }
+    if (end === '' || end < start) {
+      end = start;
+      this.inputEndDate = end;
+    }
+
+    const total: number = this.dayCount(start, end);
+    const count: number = total > 0 ? total : 1;
+
+    // 先按日期把旧内容存起来（key = yyyy-MM-dd）
+    const oldContent: Map<string, string> = new Map<string, string>();
+    for (let i = 0; i < this.inputDays.length; i++) {
+      const old: DayPlan = this.inputDays[i];
+      if (old.date !== '' && old.content !== '') {
+        oldContent.set(old.date, old.content);
+      }
+    }
+
+    // 重新生成连续天数
+    const next: DayPlan[] = [];
+    for (let i = 0; i < count; i++) {
+      const dateStr: string = this.addDays(start, i);
+      const content: string = oldContent.has(dateStr) ? oldContent.get(dateStr) as string : '';
+      next.push({ date: dateStr, content: content });
+    }
+    this.inputDays = next;
+  }
+
   // 出行日期选择器
   private pickDate(isStart: boolean): void {
     const now: Date = new Date();
@@ -59,54 +128,91 @@ export struct PlanPage {
       onAccept: (dateResult: DatePickerResult) => {
         const y: number = dateResult.year;
         const rawMonth: number = dateResult.month === undefined ? 0 : dateResult.month;
-        const m: number = rawMonth + 1;   // DatePickerResult.month 是 0~11，需 +1
+        const m: number = rawMonth + 1;   // month 是 0~11，需 +1
         const d: number = dateResult.day;
         const mm: string = m < 10 ? '0' + m : m.toString();
         const dd: string = d < 10 ? '0' + d : d.toString();
         const dateStr: string = `${y}-${mm}-${dd}`;
         if (isStart) {
           this.inputStartDate = dateStr;
+          // 出发日期晚于返回日期时，返回日期跟着顺延到同一天
+          if (this.inputEndDate === '' || this.inputEndDate < dateStr) {
+            this.inputEndDate = dateStr;
+          }
         } else {
           this.inputEndDate = dateStr;
         }
+        // 选完日期就按日期范围铺满所有天
+        this.syncDaysToDateRange();
       }
     });
   }
 
-  // 添加一天：日期自动按「出发日期 + 已有天数」推算
+  // 统计当天安排里的地点数：按常见分隔符切分，去掉空项
+  private spotCount(content: string): number {
+    const trimmed: string = content.trim();
+    if (trimmed === '') {
+      return 0;
+    }
+    const separators: string[] = [',', '，', '、', ';', '；', '/'];
+    let parts: string[] = [trimmed];
+    for (let s = 0; s < separators.length; s++) {
+      const next: string[] = [];
+      for (let i = 0; i < parts.length; i++) {
+        const sub: string[] = parts[i].split(separators[s]);
+        for (let j = 0; j < sub.length; j++) {
+          next.push(sub[j]);
+        }
+      }
+      parts = next;
+    }
+    let count: number = 0;
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].trim() !== '') {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  // 加一天 = 返回日期 +1 天，然后重新铺满
   private addDay(): void {
-    const base: string = this.inputStartDate !== '' ? this.inputStartDate : this.formatToday();
-    const parts: string[] = base.split('-');
-    const y: number = Number(parts[0]);
-    const m: number = Number(parts[1]);
-    const d: number = Number(parts[2]);
-    const dt: Date = new Date(y, m - 1, d + this.inputDays.length);
-    const day: DayPlan = {
-      date: this.formatDate(dt),
-      content: ''
-    };
-    const newDays: DayPlan[] = this.inputDays.slice();
-    newDays.push(day);
-    this.inputDays = newDays;
-    const newKeys: string[] = this.dayKeys.slice();
-    newKeys.push('day_' + this.nextKeyId.toString());
-    this.nextKeyId += 1;
-    this.dayKeys = newKeys;
+    if (this.inputEndDate === '') {
+      this.inputEndDate = this.formatToday();
+    }
+    this.inputEndDate = this.addDays(this.inputEndDate, 1);
+    this.syncDaysToDateRange();
   }
 
+  // 删一天 = 返回日期 -1 天，然后重新铺满（至少留 1 天）
   private removeDay(index: number): void {
-    const newDays: DayPlan[] = this.inputDays.slice();
-    newDays.splice(index, 1);
-    this.inputDays = newDays;
-    const newKeys: string[] = this.dayKeys.slice();
-    newKeys.splice(index, 1);
-    this.dayKeys = newKeys;
+    const total: number = this.dayCount(this.inputStartDate, this.inputEndDate);
+    if (total <= 1) {
+      promptAction.showToast({ message: '至少保留一天安排' });
+      return;
+    }
+    this.inputEndDate = this.addDays(this.inputEndDate, -1);
+    this.syncDaysToDateRange();
+    promptAction.showToast({ message: '已删除一天，安排已重新生成' });
   }
 
+  // 改某天日期：把该天当作新的起点，后续按新日期顺延
   private updateDayDate(index: number, value: string): void {
+    if (value === '' || value.length !== 10) {
+      return;
+    }
     const newDays: DayPlan[] = this.inputDays.slice();
     newDays[index] = { date: value, content: newDays[index].content };
+    for (let i = index + 1; i < newDays.length; i++) {
+      newDays[i] = {
+        date: this.addDays(value, i - index),
+        content: newDays[i].content
+      };
+    }
     this.inputDays = newDays;
+    // 同步出发/返回日期，与天数保持一致
+    this.inputStartDate = newDays[0].date;
+    this.inputEndDate = newDays[newDays.length - 1].date;
   }
 
   private updateDayContent(index: number, value: string): void {
@@ -115,7 +221,7 @@ export struct PlanPage {
     this.inputDays = newDays;
   }
 
-  // 打开新增表单
+  // 打开新增表单：默认今天~今天（1 天）
   private openAdd(): void {
     this.editingId = -1;
     this.inputTitle = '';
@@ -123,29 +229,26 @@ export struct PlanPage {
     this.inputStartDate = this.formatToday();
     this.inputEndDate = this.formatToday();
     this.inputDays = [];
-    this.dayKeys = [];
     this.inputNote = '';
+    this.syncDaysToDateRange();
     this.showForm = true;
   }
 
-  // 打开编辑表单：把已有计划填回去
+  // 打开编辑表单：把已有计划填回去，并按日期范围补齐天数
   private openEdit(item: PlanItem): void {
     this.editingId = item.id;
     this.inputTitle = item.title;
     this.inputDestination = item.destination;
     this.inputStartDate = item.startDate;
     this.inputEndDate = item.endDate;
-    // 深拷贝 days，避免编辑时污染列表里的原对象；同时生成稳定 key
+    // 深拷贝 days，避免编辑时污染列表里的原对象
     const daysCopy: DayPlan[] = [];
-    const keysCopy: string[] = [];
-    for (let i = 0; i < item.days.length; i++) {
-      const d: DayPlan = item.days[i];
+    for (const d of item.days) {
       daysCopy.push({ date: d.date, content: d.content });
-      keysCopy.push('day_' + this.nextKeyId.toString());
-      this.nextKeyId += 1;
     }
     this.inputDays = daysCopy;
-    this.dayKeys = keysCopy;
+    // 旧数据按日期范围补齐：12-09~12-15 会自动变成 7 天
+    this.syncDaysToDateRange();
     this.inputNote = item.note;
     this.showForm = true;
   }
@@ -155,6 +258,10 @@ export struct PlanPage {
       promptAction.showToast({ message: '请填写计划名称和目的地' });
       return;
     }
+
+    // 保存前兜底重排：保证 days 天数 = 出发~返回日期跨度，修复旧数据
+    this.syncDaysToDateRange();
+
     const input: PlanInput = {
       title: this.inputTitle.trim(),
       destination: this.inputDestination.trim(),
@@ -163,6 +270,7 @@ export struct PlanPage {
       daysJson: JSON.stringify(this.inputDays),
       note: this.inputNote.trim()
     };
+
     let ok: number = -1;
     if (this.editingId === -1) {
       ok = await this.db.addPlan(input);
@@ -171,11 +279,19 @@ export struct PlanPage {
       ok = await this.db.updatePlan(this.editingId, input);
       console.info(`[PlanPage] updatePlan id=${this.editingId} rows=${ok}`);
     }
-    // 必须 > 0 才算真写进去，原来 >= 0 把返回 0 当成功，导致假保存
+
     if (ok > 0) {
-      promptAction.showToast({
-        message: this.editingId === -1 ? '计划创建成功' : '计划修改成功'
-      });
+      let crowded: number = 0;
+      for (let i = 0; i < this.inputDays.length; i++) {
+        if (this.spotCount(this.inputDays[i].content) > 4) {
+          crowded++;
+        }
+      }
+      const baseMsg: string = this.editingId === -1 ? '计划创建成功' : '计划修改成功';
+      const msg: string = crowded > 0
+        ? baseMsg + '（' + crowded + ' 天安排偏多）'
+        : baseMsg;
+      promptAction.showToast({ message: msg });
       this.showForm = false;
       await this.refresh();
     } else {
@@ -195,7 +311,7 @@ export struct PlanPage {
       promptAction.showToast({ message: '计划已删除' });
       await this.refresh();
     }
-    this.pendingDeleteId = -1;   // 关掉确认框
+    this.pendingDeleteId = -1;
   }
 
   build() {
@@ -389,31 +505,48 @@ export struct PlanPage {
                 .borderRadius(AppStyle.RADIUS_SM)
                 .onClick(() => { this.pickDate(false); })
 
+                // 天数提示：选完日期自动铺满
+                Text('已按出行日期生成 ' + this.inputDays.length + ' 天安排，未填写的显示为"添加"')
+                  .fontSize(11)
+                  .fontColor($r('app.color.theme_primary'))
+                  .margin({ top: AppStyle.SPACE_SM })
+
                 Text('每日安排')
                   .fontSize(AppStyle.SUB_SIZE)
                   .fontColor($r('app.color.text_secondary'))
-                  .margin({ top: AppStyle.SPACE_LG, bottom: AppStyle.SPACE_SM })
+                  .margin({ top: AppStyle.SPACE_MD, bottom: AppStyle.SPACE_SM })
 
                 ForEach(this.inputDays, (day: DayPlan, index: number) => {
-                  Row() {
-                    TextInput({ placeholder: '日期', text: day.date })
-                      .width(110)
-                      .fontSize(13)
-                      .onChange((v: string) => { this.updateDayDate(index, v); })
-                    TextInput({ placeholder: '当天安排', text: day.content })
-                      .layoutWeight(1)
-                      .fontSize(13)
-                      .margin({ left: AppStyle.SPACE_SM })
-                      .onChange((v: string) => { this.updateDayContent(index, v); })
-                    Text('✕')
-                      .fontSize(16)
-                      .fontColor($r('app.color.text_secondary'))
-                      .padding(AppStyle.SPACE_SM)
-                      .onClick(() => { this.removeDay(index); })
+                  Column() {
+                    Row() {
+                      TextInput({ placeholder: '日期', text: day.date })
+                        .width(110)
+                        .fontSize(13)
+                        .onChange((v: string) => { this.updateDayDate(index, v); })
+                      TextInput({ placeholder: '当天安排（如：景点A、景点B）', text: day.content })
+                        .layoutWeight(1)
+                        .fontSize(13)
+                        .margin({ left: AppStyle.SPACE_SM })
+                        .onChange((v: string) => { this.updateDayContent(index, v); })
+                      Text('✕')
+                        .fontSize(16)
+                        .fontColor($r('app.color.text_secondary'))
+                        .padding(AppStyle.SPACE_SM)
+                        .onClick(() => { this.removeDay(index); })
+                    }
+                    .width('100%')
+
+                    if (this.spotCount(day.content) > 4) {
+                      Text('⚠ 当天 ' + this.spotCount(day.content) + ' 个地点，安排偏多，建议拆分')
+                        .fontSize(11)
+                        .fontColor('#E65100')
+                        .width('100%')
+                        .margin({ top: AppStyle.SPACE_XS })
+                    }
                   }
                   .width('100%')
                   .margin({ bottom: AppStyle.SPACE_SM })
-                }, (day: DayPlan, index: number) => this.dayKeys[index])
+                }, (day: DayPlan, index: number) => index.toString())
 
                 Button('＋ 添加一天')
                   .fontSize(13)
