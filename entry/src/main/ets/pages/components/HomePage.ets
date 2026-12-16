@@ -1,3 +1,7 @@
+import { promptAction, router } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import { PlanDatabase, PlanItem, DayPlan, PlanInput } from '../../common/PlanDatabase';
+
 interface FeatureItem {
   icon: string
   title: string
@@ -28,6 +32,8 @@ export struct HomePage {
 
   @State showDestDialog: boolean = false
   @State selectedDest: DestinationItem | undefined = undefined
+
+  private planDb: PlanDatabase = PlanDatabase.getInstance();
 
   private features: FeatureItem[] = [
     {
@@ -382,8 +388,7 @@ export struct HomePage {
             .backgroundColor('#0A59F7')
             .fontColor('#FFFFFF')
             .onClick(() => {
-              this.showDestDialog = false
-              this.onNavigate(1)
+              this.importAsPlan(item)
             })
         }
         .width('100%')
@@ -406,6 +411,83 @@ export struct HomePage {
 
   private goFeature(item: FeatureItem): void {
     this.onNavigate(item.target)
+  }
+
+  private formatDate(d: Date): string {
+    const y: number = d.getFullYear();
+    const m: number = d.getMonth() + 1;
+    const day: number = d.getDate();
+    const mm: string = m < 10 ? '0' + m : m.toString();
+    const dd: string = day < 10 ? '0' + day : day.toString();
+    return `${y}-${mm}-${dd}`;
+  }
+
+  private addDays(dateStr: string, n: number): string {
+    const parts: string[] = dateStr.split('-');
+    const y: number = Number(parts[0]);
+    const m: number = Number(parts[1]);
+    const d: number = Number(parts[2]);
+    const dt: Date = new Date(y, m - 1, d + n);
+    return this.formatDate(dt);
+  }
+
+  // 把推荐目的地写成一个新行程，并跳到详情页
+  async importAsPlan(item: DestinationItem): Promise<void> {
+    const context = getContext(this) as common.UIAbilityContext;
+    await this.planDb.init(context);
+
+    const start: string = this.formatDate(new Date());      // 今天出发
+    const end: string = this.addDays(start, item.days - 1); // 按建议天数算返回日
+
+    const days: DayPlan[] = [];
+    for (let i = 0; i < item.plans.length; i++) {
+      const p: DestinationPlan = item.plans[i];
+      days.push({
+        date: this.addDays(start, i),
+        content: p.title + '：' + p.spots
+      });
+    }
+    while (days.length < item.days) {
+      days.push({ date: this.addDays(start, days.length), content: '' });
+    }
+
+    const input: PlanInput = {
+      title: item.name + item.days + '天推荐行程',
+      destination: item.name,
+      startDate: start,
+      endDate: end,
+      daysJson: JSON.stringify(days),
+      note: item.desc + '（由推荐目的地一键导入，可自由修改）'
+    };
+
+    const rowId: number = await this.planDb.addPlan(input);
+    if (rowId < 0) {
+      promptAction.showToast({ message: '导入失败，请重试' });
+      return;
+    }
+
+    // 关键修复：不手写 PlanItem（字段对不上会编译报错）
+    // 用 queryAll 回读刚写入的那条，拿到数据库里的真实对象
+    const allPlans: PlanItem[] = await this.planDb.queryAll();
+    let newPlan: PlanItem | null = null;
+    for (let i = 0; i < allPlans.length; i++) {
+      if (allPlans[i].id === rowId) {
+        newPlan = allPlans[i];
+        break;
+      }
+    }
+
+    this.showDestDialog = false;
+    if (newPlan === null) {
+      promptAction.showToast({ message: '已导入行程，请到计划页查看' });
+      return;
+    }
+
+    promptAction.showToast({ message: '已导入行程：' + item.name });
+    router.pushUrl({
+      url: 'pages/PlanDetailPage',
+      params: { plan: newPlan }
+    });
   }
 
   build() {
