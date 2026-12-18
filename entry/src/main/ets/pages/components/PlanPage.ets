@@ -83,6 +83,8 @@ export struct PlanPage {
   @State inputNote: string = '';
   @State dayKeys: string[] = [];   // 与 inputDays 一一对应的稳定 key
   private nextKeyId: number = 1;   // key 自增序号
+  // 首页"推荐目的地一键导入"会递增此版本号，变化时自动刷新列表
+  @StorageLink('planListVersion') @Watch('onPlanVersionChanged') planListVersion: number = 0;
 
   // ===== 攻略模板导入相关 =====
   @State showTemplatePicker: boolean = false;
@@ -101,6 +103,11 @@ export struct PlanPage {
   async refresh(): Promise<void> {
     this.plans = await this.db.queryAll();
     this.listVersion += 1;
+  }
+
+  // 首页导入计划后版本号变化，自动重新查询列表
+  onPlanVersionChanged(): void {
+    this.refresh();
   }
 
   private formatDate(d: Date): string {

@@ -466,6 +466,10 @@ export struct HomePage {
       return;
     }
 
+    // 通知计划页刷新：数据已写入，切到"计划"Tab 时列表就是最新的
+    AppStorage.setOrCreate<number>('planListVersion',
+      (AppStorage.get<number>('planListVersion') ?? 0) + 1);
+
     // 关键修复：不手写 PlanItem（字段对不上会编译报错）
     // 用 queryAll 回读刚写入的那条，拿到数据库里的真实对象
     const allPlans: PlanItem[] = await this.planDb.queryAll();
