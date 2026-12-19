@@ -341,7 +341,9 @@ struct PlanDetailPage {
               this.DayCard(day, idx)
             }, (day: DayPlan, idx: number) => idx.toString())
           } else if (this.selectedDay < this.plan!.days.length) {
-            this.DayCard(this.plan!.days[this.selectedDay], this.selectedDay)
+            ForEach([this.selectedDay], (idx: number) => {
+              this.DayCard(this.plan!.days[idx], idx)
+            }, (idx: number) => 'single_' + idx.toString())
           }
           if (this.plan!.note !== '') {
             Column() {
